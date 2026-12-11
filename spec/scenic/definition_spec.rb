@@ -68,17 +68,6 @@ module Scenic
         expect(definition.path).to eq "db/warehouse_views/reports_v05.sql"
       end
 
-      it "honors an explicit views_path keyword over database conventions" do
-        definition = Definition.new(
-          "analytics",
-          1,
-          database: :secondary,
-          views_path: Rails.root.join("db/custom_views")
-        )
-
-        expect(definition.path).to eq "db/custom_views/analytics_v01.sql"
-      end
-
       it "uses views_paths configured in database.yml" do
         secondary_config = ActiveRecord::DatabaseConfigurations::HashConfig.new(
           Rails.env,

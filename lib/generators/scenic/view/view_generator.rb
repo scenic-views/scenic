@@ -88,10 +88,6 @@ module Scenic
         Scenic::DatabasePaths.migrations_path(database)
       end
 
-      def different_database_set?
-        database && database != :default
-      end
-
       def version_regex
         /\A#{plural_file_name}_v(?<version>\d+)\.sql\z/
       end
@@ -126,10 +122,6 @@ module Scenic
         else
           ""
         end
-      end
-
-      def update_view_options
-        ""
       end
 
       def destroying_initial_view?
