@@ -160,7 +160,10 @@ describe Scenic::SchemaDumper, :db do
 
       silence_stream($stdout) { eval(output) } # standard:disable Security/Eval
 
-      expect(SearchInAHaystack.take.haystack).to eq "needle"
+      haystack = Search.connection.select_value(
+        'SELECT haystack FROM scenic."search in a haystack"'
+      )
+      expect(haystack).to eq "needle"
     end
   end
 end
