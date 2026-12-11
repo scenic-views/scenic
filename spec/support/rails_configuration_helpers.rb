@@ -8,6 +8,14 @@ module RailsConfigurationHelpers
     ActiveRecord::Base.table_name_suffix = ""
   end
 
+  def with_ignored_tables(ignore_tables)
+    original = ActiveRecord::SchemaDumper.ignore_tables
+    ActiveRecord::SchemaDumper.ignore_tables = ignore_tables
+    yield
+  ensure
+    ActiveRecord::SchemaDumper.ignore_tables = original
+  end
+
   def with_dump_schemas(dump_schemas)
     original = ActiveRecord.dump_schemas
     ActiveRecord.dump_schemas = dump_schemas

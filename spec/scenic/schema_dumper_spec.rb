@@ -151,6 +151,28 @@ describe Scenic::SchemaDumper, :db do
 
       expect(stream.string).to include 'add_index "public.searches", ["haystack"]'
     end
+
+    it "skips ignored views in other schemas when dumping all schemas" do
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA raw;
+        CREATE VIEW raw.events AS SELECT 1 AS n;
+        CREATE VIEW kept AS SELECT 1 AS n;
+      SQL
+      stream = StringIO.new
+
+      with_ignored_tables([/^raw\./]) { with_dump_schemas(:all) { dump_schema(stream) } }
+
+      expect(dumped_view_names(stream.string)).to eq %w[kept]
+    end
+
+    it "dumps no views when no dumped schema exists" do
+      Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
+      stream = StringIO.new
+
+      with_dump_schemas("missing") { dump_schema(stream) }
+
+      expect(dumped_view_names(stream.string)).to be_empty
+    end
   end
 
   it "handles active record table name prefixes and suffixes" do
