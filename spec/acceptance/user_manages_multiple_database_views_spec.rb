@@ -34,14 +34,11 @@ describe "User manages views across multiple databases", :db do
     successfully "rails generate scenic:view metrics --database=secondary"
     write_definition_in_dir "secondary_views", "metrics_v01", "SELECT 'secondary_data'::text AS result"
 
-    expect(Dir["db/migrate/*_create_reports.rb"]).not_to be_empty
-    expect(Dir["db/secondary_migrate/*_create_metrics.rb"]).not_to be_empty
+    successfully "rake db:migrate:primary db:migrate:secondary"
+    verify_views :primary, present: :reports, absent: :metrics
+    verify_views :secondary, present: :metrics, absent: :reports
 
-    expect(File.exist?("db/views/reports_v01.sql")).to be true
-    expect(File.exist?("db/secondary_views/metrics_v01.sql")).to be true
-
-    successfully "rake db:rollback:primary"
-    successfully "rake db:rollback:secondary"
+    successfully "rake db:rollback:primary db:rollback:secondary"
     successfully "rails destroy scenic:view reports"
     successfully "rails destroy scenic:view metrics --database=secondary"
   end
@@ -50,6 +47,12 @@ describe "User manages views across multiple databases", :db do
 
   def verify_result(command, expected_output)
     successfully %{rails runner "#{command} == '#{expected_output}' || exit(1)"}
+  end
+
+  def verify_views(database, present:, absent:)
+    successfully %{rails runner "ActiveRecord::Base.establish_connection(:#{database}); } +
+      %(connection = ActiveRecord::Base.connection; ) +
+      %{(connection.view_exists?(:#{present}) && !connection.view_exists?(:#{absent})) || exit(1)"}
   end
 
   def successfully(command)
