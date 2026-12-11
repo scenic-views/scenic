@@ -48,9 +48,9 @@ module Scenic
         version = 1
       end
 
-      effective_database = database_for(database)
-      sql_definition ||= definition(name, version, effective_database)
-      adapter = adapter_for(database, effective_database)
+      database = scenic_database(database)
+      adapter = adapter_for(database)
+      sql_definition ||= definition(name, version, database)
 
       if materialized
         options = materialized_options(materialized)
@@ -87,8 +87,7 @@ module Scenic
       materialized: false,
       database: nil
     )
-      effective_database = database_for(database)
-      adapter = adapter_for(database, effective_database)
+      adapter = adapter_for(scenic_database(database))
       if materialized
         adapter.drop_materialized_view(name)
       else
@@ -150,9 +149,9 @@ module Scenic
         )
       end
 
-      effective_database = database_for(database)
-      sql_definition ||= definition(name, version, effective_database)
-      adapter = adapter_for(database, effective_database)
+      database = scenic_database(database)
+      adapter = adapter_for(database)
+      sql_definition ||= definition(name, version, database)
 
       if materialized
         options = materialized_options(materialized)
@@ -164,7 +163,7 @@ module Scenic
           )
         end
 
-        if options[:side_by_side] && !transaction_open?
+        if options[:side_by_side] && !transaction_open_for?(database, adapter)
           raise "a transaction is required to perform a side-by-side update"
         end
 
@@ -213,35 +212,42 @@ module Scenic
         raise ArgumentError, "Cannot replace materialized views"
       end
 
-      effective_database = database_for(database)
-      sql_definition = definition(name, version, effective_database)
+      database = scenic_database(database)
+      adapter = adapter_for(database)
+      sql_definition = definition(name, version, database)
 
-      adapter_for(database, effective_database).replace_view(name, sql_definition)
+      adapter.replace_view(name, sql_definition)
     end
 
     private
 
-    def database_for(explicit)
-      if explicit
-        explicit
-      elsif respond_to?(:pool) && pool.respond_to?(:db_config)
-        Scenic::DatabasePaths.database_for(pool.db_config)
+    def scenic_database(explicit_database)
+      if explicit_database
+        Scenic::DatabasePaths.database_named(explicit_database)
       else
-        :default
+        connection_database
       end
     end
 
-    def adapter_for(explicit_database, effective_database)
-      registered = Scenic.configuration.databases.key?(effective_database)
-      if explicit_database || registered
-        Scenic.database(effective_database)
+    def connection_database
+      Scenic::DatabasePaths.database_for(pool.db_config)
+    end
+
+    # Another database's adapter runs outside this migration's transaction.
+    def adapter_for(database)
+      if database == connection_database
+        Scenic.adapter_for(Scenic::ConnectionProxy.new(self))
       else
-        Scenic.adapter_for(connection_proxy)
+        Scenic.database(database)
       end
     end
 
-    def connection_proxy
-      Struct.new(:connection).new(self)
+    def transaction_open_for?(database, adapter)
+      if database == connection_database
+        transaction_open?
+      else
+        adapter.respond_to?(:connection) && adapter.connection.transaction_open?
+      end
     end
 
     def definition(name, version, database = nil)

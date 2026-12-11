@@ -3,8 +3,9 @@ require "spec_helper"
 module Scenic
   describe Scenic::Statements do
     before do
-      adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-      allow(Scenic).to receive(:database).and_return(adapter)
+      configuration = Scenic::Configuration.new
+      configuration.database = instance_double("Scenic::Adapters::Postgres").as_null_object
+      allow(Scenic).to receive(:configuration).and_return(configuration)
     end
 
     describe "create_view" do
@@ -256,9 +257,6 @@ module Scenic
         end
 
         it "uses default adapter when database parameter is :default" do
-          default_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          allow(Scenic).to receive(:database).with(:default).and_return(default_adapter)
-
           definition = instance_double("Definition", to_sql: "SELECT 1")
           allow(Definition).to receive(:new)
             .with(:users, 1, database: :default)
@@ -266,7 +264,7 @@ module Scenic
 
           connection.create_view(:users, version: 1, database: :default)
 
-          expect(default_adapter).to have_received(:create_view)
+          expect(Scenic.database).to have_received(:create_view)
         end
       end
 
@@ -431,7 +429,7 @@ module Scenic
           secondary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           stub_adapters(default: primary_adapter, secondary: secondary_adapter)
 
-          connection(pool: fake_pool("secondary"))
+          connection(pool: fake_pool("secondary", migrations_paths: "db/secondary_migrate"))
             .create_view(:override_view, version: 1, database: :default)
 
           expect(primary_adapter).to have_received(:create_view).with(:override_view, "SELECT 1")
@@ -461,6 +459,46 @@ module Scenic
           expect(Definition).to have_received(:new).with(:users, 1, database: :default)
         end
 
+        it "runs the adapter for the migration's database on the migration's connection" do
+          registered_adapter = instance_double("Scenic::Adapters::Postgres")
+          bound_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
+          allow(registered_adapter).to receive(:with_connectable).and_return(bound_adapter)
+          stub_adapters(secondary: registered_adapter)
+          migration_connection =
+            connection(pool: fake_pool("secondary", migrations_paths: "db/secondary_migrate"))
+
+          migration_connection.create_view(:analytics, version: 1)
+
+          expect(registered_adapter).to have_received(:with_connectable)
+            .with(having_attributes(connection: migration_connection))
+          expect(bound_adapter).to have_received(:create_view).with(:analytics, "SELECT 1")
+        end
+
+        it "requires a transaction on the database a side-by-side update runs on" do
+          secondary_adapter = instance_double(
+            "Scenic::Adapters::Postgres",
+            connection: double("connection", transaction_open?: false)
+          ).as_null_object
+          stub_adapters(secondary: secondary_adapter)
+
+          expect {
+            connection(transactions_enabled: true).update_view(
+              :reports,
+              version: 2,
+              materialized: {side_by_side: true},
+              database: :secondary
+            )
+          }.to raise_error(/a transaction is required/)
+        end
+
+        it "reports an unregistered database before reading its definition" do
+          stub_adapters({})
+          allow(Definition).to receive(:new).and_call_original
+
+          expect { connection.create_view(:reports, version: 1, database: :secondray) }
+            .to raise_error(Scenic::UnknownDatabaseError, /secondray/)
+        end
+
         it "does not cross-contaminate adapter calls" do
           adapter_a = instance_double("Scenic::Adapters::Postgres").as_null_object
           adapter_b = instance_double("Scenic::Adapters::Postgres").as_null_object
@@ -481,7 +519,7 @@ module Scenic
       end
     end
 
-    def connection(transactions_enabled: true, pool: nil)
+    def connection(transactions_enabled: true, pool: fake_pool("primary"))
       DummyConnection.new(transactions_enabled: transactions_enabled, pool: pool)
     end
 
