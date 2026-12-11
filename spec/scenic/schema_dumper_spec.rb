@@ -240,6 +240,7 @@ describe Scenic::SchemaDumper, :db do
   end
 
   it "ignores tables internal to Rails" do
+    Search.connection.enable_extension "pg_stat_statements"
     view_definition = "SELECT 'needle'::text AS haystack"
     Search.connection.create_view :searches, sql_definition: view_definition
     stream = StringIO.new
