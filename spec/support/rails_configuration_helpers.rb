@@ -16,6 +16,13 @@ module RailsConfigurationHelpers
     ActiveRecord::SchemaDumper.ignore_tables = original
   end
 
+  def stub_database_configs(*db_configs)
+    allow(ActiveRecord::Base.configurations).to receive(:configs_for).and_call_original
+    allow(ActiveRecord::Base.configurations).to receive(:configs_for)
+      .with(env_name: Rails.env)
+      .and_return(db_configs)
+  end
+
   def with_dump_schemas(dump_schemas)
     original = ActiveRecord.dump_schemas
     ActiveRecord.dump_schemas = dump_schemas

@@ -9,33 +9,62 @@ describe Scenic::DatabasePaths do
     )
   end
 
-  describe ".config_name" do
-    it "maps :default to Rails' \"primary\" convention" do
-      expect(described_class.config_name(:default)).to eq "primary"
+  describe ".database_for" do
+    it "maps the config named primary to :default" do
+      primary = hash_config("primary")
+      stub_database_configs(primary, hash_config("secondary", migrations_paths: "db/secondary_migrate"))
+
+      expect(described_class.database_for(primary)).to eq :default
     end
 
-    it "maps nil to \"primary\"" do
-      expect(described_class.config_name(nil)).to eq "primary"
+    it "maps the first config to :default when none is named primary" do
+      main = hash_config("main")
+      stub_database_configs(main, hash_config("analytics", migrations_paths: "db/analytics_migrate"))
+
+      expect(described_class.database_for(main)).to eq :default
     end
 
-    it "passes through other Scenic symbols" do
-      expect(described_class.config_name(:secondary)).to eq "secondary"
-      expect(described_class.config_name(:warehouse)).to eq "warehouse"
-    end
-  end
+    it "maps a shard that runs the primary's migrations to :default" do
+      shard = hash_config("primary_shard_one")
+      stub_database_configs(hash_config("primary"), shard)
 
-  describe ".database_for_config_name" do
-    it "maps Rails' \"primary\" to :default" do
-      expect(described_class.database_for_config_name("primary")).to eq :default
+      expect(described_class.database_for(shard)).to eq :default
+    end
+
+    it "maps a database with its own migrations to its name" do
+      secondary = hash_config("secondary", migrations_paths: "db/secondary_migrate")
+      stub_database_configs(hash_config("primary"), secondary)
+
+      expect(described_class.database_for(secondary)).to eq :secondary
     end
 
     it "maps nil to :default" do
-      expect(described_class.database_for_config_name(nil)).to eq :default
+      expect(described_class.database_for(nil)).to eq :default
+    end
+  end
+
+  describe ".database_named" do
+    it "maps default and the primary's name to :default" do
+      stub_database_configs(hash_config("main"))
+
+      expect(described_class.database_named("default")).to eq :default
+      expect(described_class.database_named(:main)).to eq :default
+      expect(described_class.database_named(nil)).to eq :default
     end
 
-    it "passes through other names as symbols" do
-      expect(described_class.database_for_config_name("secondary")).to eq :secondary
-      expect(described_class.database_for_config_name("warehouse")).to eq :warehouse
+    it "maps a database with its own migrations to its name" do
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("secondary", migrations_paths: "db/secondary_migrate")
+      )
+
+      expect(described_class.database_named("secondary")).to eq :secondary
+    end
+
+    it "passes through names that are not configured" do
+      stub_database_configs(hash_config("primary"))
+
+      expect(described_class.database_named(:warehouse)).to eq :warehouse
     end
   end
 
@@ -49,60 +78,54 @@ describe Scenic::DatabasePaths do
     end
 
     it "returns db/<database>_views convention for non-default databases" do
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(hash_config("secondary"))
+      stub_database_configs(hash_config("primary"), hash_config("secondary"))
 
       expect(described_class.views_path(:secondary))
         .to eq Rails.root.join("db/secondary_views")
     end
 
     it "returns the configured views_paths when set in database.yml" do
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(hash_config("secondary", views_paths: "db/custom_views"))
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("secondary", views_paths: "db/custom_views")
+      )
 
       expect(described_class.views_path(:secondary))
         .to eq Rails.root.join("db/custom_views")
     end
 
-    it "falls back to convention when configs_for returns nil" do
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(nil)
+    it "falls back to convention when the database is not configured" do
+      stub_database_configs(hash_config("primary"))
 
       expect(described_class.views_path(:secondary))
         .to eq Rails.root.join("db/secondary_views")
-    end
-
-    it "does not call configs_for for the default database" do
-      expect(ActiveRecord::Base.configurations).not_to receive(:configs_for)
-
-      described_class.views_path(:default)
     end
   end
 
   describe ".migrations_path" do
     it "returns db/migrate for the default database" do
+      stub_database_configs(hash_config("primary"))
+
       expect(described_class.migrations_path(:default)).to eq "db/migrate"
     end
 
     it "returns db/migrate for nil" do
+      stub_database_configs(hash_config("primary"))
+
       expect(described_class.migrations_path(nil)).to eq "db/migrate"
     end
 
     it "returns the configured migrations_paths when set in database.yml" do
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(hash_config("secondary", migrations_paths: "db/secondary_migrate"))
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("secondary", migrations_paths: "db/secondary_migrate")
+      )
 
       expect(described_class.migrations_path(:secondary)).to eq "db/secondary_migrate"
     end
 
     it "falls back to db/migrate when migrations_paths is not set" do
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(hash_config("secondary"))
+      stub_database_configs(hash_config("primary"), hash_config("secondary"))
 
       expect(described_class.migrations_path(:secondary)).to eq "db/migrate"
     end

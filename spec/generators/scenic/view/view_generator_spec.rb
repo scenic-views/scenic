@@ -116,10 +116,8 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
 
     def stub_secondary_config(db_config)
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for).and_call_original
-      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-        .with(env_name: Rails.env, name: "secondary")
-        .and_return(db_config)
+      primary = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: "primary")
+      stub_database_configs(primary, db_config)
     end
 
     it "creates the configured views_paths directory" do
@@ -132,14 +130,6 @@ describe Scenic::Generators::ViewGenerator, :generator do
 
     it "creates db/<database>_views when views_paths is not configured" do
       stub_secondary_config(hash_config)
-
-      run_generator ["search", "--database=secondary"]
-
-      expect(file("db/secondary_views")).to exist
-    end
-
-    it "creates db/<database>_views when configs_for returns nil" do
-      stub_secondary_config(nil)
 
       run_generator ["search", "--database=secondary"]
 

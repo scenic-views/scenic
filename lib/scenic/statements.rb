@@ -225,7 +225,7 @@ module Scenic
       if explicit
         explicit
       elsif respond_to?(:pool) && pool.respond_to?(:db_config)
-        Scenic::DatabasePaths.database_for_config_name(pool.db_config.name)
+        Scenic::DatabasePaths.database_for(pool.db_config)
       else
         :default
       end

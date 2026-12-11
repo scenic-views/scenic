@@ -85,9 +85,8 @@ module Scenic
           "secondary",
           {adapter: "postgresql", database: "x", views_paths: "db/custom_views"}
         )
-        allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-          .with(env_name: Rails.env, name: "secondary")
-          .and_return(secondary_config)
+        primary_config = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: "primary")
+        stub_database_configs(primary_config, secondary_config)
 
         definition = Definition.new("analytics", 1, database: :secondary)
 

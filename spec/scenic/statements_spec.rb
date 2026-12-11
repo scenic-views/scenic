@@ -408,7 +408,8 @@ module Scenic
           secondary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           stub_adapters(default: primary_adapter, secondary: secondary_adapter)
 
-          connection(pool: fake_pool("secondary")).create_view(:analytics, version: 1)
+          connection(pool: fake_pool("secondary", migrations_paths: "db/secondary_migrate"))
+            .create_view(:analytics, version: 1)
 
           expect(secondary_adapter).to have_received(:create_view).with(:analytics, "SELECT 1")
           expect(primary_adapter).not_to have_received(:create_view)
@@ -437,6 +438,29 @@ module Scenic
           expect(secondary_adapter).not_to have_received(:create_view)
         end
 
+        it "reads views for a shard of the primary from the default database" do
+          stub_adapters(default: instance_double("Scenic::Adapters::Postgres").as_null_object)
+          shard = fake_pool("primary_shard_one")
+          stub_database_configs(fake_pool("primary").db_config, shard.db_config)
+
+          connection(pool: shard).create_view(:users, version: 1)
+
+          expect(Definition).to have_received(:new).with(:users, 1, database: :default)
+        end
+
+        it "reads views for a primary not named primary from the default database" do
+          stub_adapters(default: instance_double("Scenic::Adapters::Postgres").as_null_object)
+          main = fake_pool("main")
+          stub_database_configs(
+            main.db_config,
+            fake_pool("analytics", migrations_paths: "db/analytics_migrate").db_config
+          )
+
+          connection(pool: main).create_view(:users, version: 1)
+
+          expect(Definition).to have_received(:new).with(:users, 1, database: :default)
+        end
+
         it "does not cross-contaminate adapter calls" do
           adapter_a = instance_double("Scenic::Adapters::Postgres").as_null_object
           adapter_b = instance_double("Scenic::Adapters::Postgres").as_null_object
@@ -461,8 +485,13 @@ module Scenic
       DummyConnection.new(transactions_enabled: transactions_enabled, pool: pool)
     end
 
-    def fake_pool(config_name)
-      Struct.new(:db_config).new(Struct.new(:name).new(config_name))
+    def fake_pool(config_name, migrations_paths: nil)
+      db_config = ActiveRecord::DatabaseConfigurations::HashConfig.new(
+        Rails.env,
+        config_name,
+        {adapter: "postgresql", migrations_paths: migrations_paths}.compact
+      )
+      Struct.new(:db_config).new(db_config)
     end
   end
 
