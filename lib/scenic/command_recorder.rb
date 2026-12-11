@@ -3,54 +3,72 @@ require "scenic/command_recorder/statement_arguments"
 module Scenic
   # @api private
   module CommandRecorder
-    def create_view(*args)
-      record(:create_view, args)
-    end
-    ruby2_keywords :create_view if respond_to?(:ruby2_keywords, true)
-
-    def drop_view(*args)
-      record(:drop_view, args)
-    end
-    ruby2_keywords :drop_view if respond_to?(:ruby2_keywords, true)
-
-    def update_view(*args)
-      record(:update_view, args)
-    end
-    ruby2_keywords :update_view if respond_to?(:ruby2_keywords, true)
-
-    def replace_view(*args)
-      record(:replace_view, args)
-    end
-    ruby2_keywords :replace_view if respond_to?(:ruby2_keywords, true)
-
-    def invert_create_view(args)
-      drop_view_args = StatementArguments.new(args).remove_version.to_a
-      [:drop_view, drop_view_args]
+    def create_view(*args, **options)
+      record_scenic_statement(:create_view, args, options)
     end
 
-    def invert_drop_view(args)
-      perform_scenic_inversion(:create_view, args)
+    def drop_view(*args, **options)
+      record_scenic_statement(:drop_view, args, options)
     end
 
-    def invert_update_view(args)
-      perform_scenic_inversion(:update_view, args)
+    def update_view(*args, **options)
+      record_scenic_statement(:update_view, args, options)
     end
 
-    def invert_replace_view(args)
-      perform_scenic_inversion(:replace_view, args)
+    def replace_view(*args, **options)
+      record_scenic_statement(:replace_view, args, options)
+    end
+
+    def invert_create_view(args, options = nil)
+      drop_view_args = StatementArguments.new(args, options).remove_version
+      scenic_command(:drop_view, drop_view_args)
+    end
+
+    def invert_drop_view(args, options = nil)
+      perform_scenic_inversion(:create_view, args, options)
+    end
+
+    def invert_update_view(args, options = nil)
+      perform_scenic_inversion(:update_view, args, options)
+    end
+
+    def invert_replace_view(args, options = nil)
+      perform_scenic_inversion(:replace_view, args, options)
     end
 
     private
 
-    def perform_scenic_inversion(method, args)
-      scenic_args = StatementArguments.new(args)
+    def perform_scenic_inversion(method, args, options)
+      scenic_args = StatementArguments.new(args, options)
 
       if scenic_args.revert_to_version.nil?
         message = "#{method} is reversible only if given a revert_to_version"
         raise ActiveRecord::IrreversibleMigration, message
       end
 
-      [method, scenic_args.invert_version.to_a]
+      scenic_command(method, scenic_args.invert_version)
+    end
+
+    def record_scenic_statement(command, args, options)
+      if separate_keyword_arguments?
+        record(command, args, options)
+      else
+        record(command, StatementArguments.new(args, options).to_a)
+      end
+    end
+
+    def scenic_command(method, scenic_args)
+      if separate_keyword_arguments?
+        [method, [scenic_args.view], scenic_args.options]
+      else
+        [method, scenic_args.to_a]
+      end
+    end
+
+    # Rails 8.2 records positional and keyword arguments separately:
+    # https://github.com/rails/rails/pull/58239
+    def separate_keyword_arguments?
+      method(:record).arity == 3
     end
   end
 end

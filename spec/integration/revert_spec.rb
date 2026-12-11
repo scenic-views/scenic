@@ -7,6 +7,15 @@ describe "Reverting scenic schema statements", :db do
     end
   end
 
+  it "reverts created view by dropping it" do
+    run_migration(migration_for_create, :up)
+    expect(ActiveRecord::Base.connection.views).to include "greetings"
+
+    run_migration(migration_for_create, :down)
+
+    expect(ActiveRecord::Base.connection.views).not_to include "greetings"
+  end
+
   it "reverts dropped view to specified version" do
     run_migration(migration_for_create, :up)
     run_migration(migration_for_drop, :up)

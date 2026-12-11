@@ -11,6 +11,15 @@ module Scenic::CommandRecorder
       end
     end
 
+    describe "#options" do
+      it "is the keyword arguments when given apart from the view name" do
+        args = StatementArguments.new([:spaceships], {version: 2})
+
+        expect(args.view).to eq :spaceships
+        expect(args.options).to eq(version: 2)
+      end
+    end
+
     describe "#revert_to_version" do
       it "is the revert_to_version from the keyword arguments" do
         raw_args = [:spaceships, {revert_to_version: 42}]

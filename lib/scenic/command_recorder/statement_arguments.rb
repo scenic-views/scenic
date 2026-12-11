@@ -2,7 +2,8 @@ module Scenic
   module CommandRecorder
     # @api private
     class StatementArguments
-      def initialize(args)
+      def initialize(args, options = nil)
+        args = [*args, keyword_hash(options)] unless options.nil?
         @args = args.freeze
       end
 
@@ -30,11 +31,11 @@ module Scenic
         @args.to_a.dup.delete_if(&:empty?)
       end
 
-      private
-
       def options
         @options ||= @args[1] || {}
       end
+
+      private
 
       def keyword_hash(hash)
         if Hash.respond_to? :ruby2_keywords_hash
