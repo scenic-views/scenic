@@ -50,7 +50,7 @@ module Scenic
     end
 
     def record_scenic_statement(command, args, options)
-      if separate_keyword_arguments?
+      if scenic_separate_keyword_arguments?
         record(command, args, options)
       else
         record(command, StatementArguments.new(args, options).to_a)
@@ -58,7 +58,7 @@ module Scenic
     end
 
     def scenic_command(method, scenic_args)
-      if separate_keyword_arguments?
+      if scenic_separate_keyword_arguments?
         [method, [scenic_args.view], scenic_args.options]
       else
         [method, scenic_args.to_a]
@@ -67,7 +67,7 @@ module Scenic
 
     # Rails 8.2 records positional and keyword arguments separately:
     # https://github.com/rails/rails/pull/58239
-    def separate_keyword_arguments?
+    def scenic_separate_keyword_arguments?
       method(:record).arity == 3
     end
   end
