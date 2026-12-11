@@ -18,6 +18,17 @@ module Scenic
         expect(first.definition).to eq "SELECT 'Elliot'::text AS name;"
       end
 
+      it "sorts view dependencies through the given connection, not Scenic.database" do
+        connection = ActiveRecord::Base.connection
+        connection.execute("CREATE VIEW zebras AS SELECT 1 AS stripes")
+        connection.execute("CREATE VIEW aardvarks AS SELECT * FROM zebras")
+        allow(Scenic).to receive(:database).and_raise(Scenic::UnknownDatabaseError)
+
+        views = Postgres::Views.new(connection).all
+
+        expect(views.map(&:name)).to eq %w[zebras aardvarks]
+      end
+
       it "returns scenic view objects for materialized views" do
         connection = ActiveRecord::Base.connection
         connection.execute <<-SQL

@@ -14,6 +14,9 @@ module Scenic
     # @option materialized [Boolean] :no_data (false) Set to true to create
     #   materialized view without running the associated query. You will need
     #   to perform a non-concurrent refresh to populate with data.
+    # @param database [Symbol] Override the database used for this operation.
+    #   Defaults to detecting the database from the current ActiveRecord
+    #   connection.
     # @return The database response from executing the create statement.
     #
     # @example Create from `db/views/searches_v02.sql`
@@ -24,7 +27,16 @@ module Scenic
     #     SELECT * FROM users WHERE users.active = 't'
     #   SQL
     #
-    def create_view(name, version: nil, sql_definition: nil, materialized: false)
+    # @example Create view on secondary database
+    #   create_view(:searches, version: 2, database: :secondary)
+    #
+    def create_view(
+      name,
+      version: nil,
+      sql_definition: nil,
+      materialized: false,
+      database: nil
+    )
       if version.present? && sql_definition.present?
         raise(
           ArgumentError,
@@ -36,18 +48,20 @@ module Scenic
         version = 1
       end
 
-      sql_definition ||= definition(name, version)
+      effective_database = database_for(database)
+      sql_definition ||= definition(name, version, effective_database)
+      adapter = adapter_for(database, effective_database)
 
       if materialized
         options = materialized_options(materialized)
 
-        Scenic.database.create_materialized_view(
+        adapter.create_materialized_view(
           name,
           sql_definition,
           no_data: options[:no_data]
         )
       else
-        Scenic.database.create_view(name, sql_definition)
+        adapter.create_view(name, sql_definition)
       end
     end
 
@@ -59,16 +73,26 @@ module Scenic
     #   `version` argument to {#create_view}.
     # @param materialized [Boolean] Set to true if dropping a meterialized view.
     #   defaults to false.
+    # @param database [Symbol] Override the database used for this operation.
+    #   Defaults to detecting the database from the current ActiveRecord
+    #   connection. Ignored here but recorded for rollbacks.
     # @return The database response from executing the drop statement.
     #
     # @example Drop a view, rolling back to version 3 on rollback
     #   drop_view(:users_who_recently_logged_in, revert_to_version: 3)
     #
-    def drop_view(name, revert_to_version: nil, materialized: false)
+    def drop_view(
+      name,
+      revert_to_version: nil, # rubocop:disable Lint/UnusedMethodArgument
+      materialized: false,
+      database: nil
+    )
+      effective_database = database_for(database)
+      adapter = adapter_for(database, effective_database)
       if materialized
-        Scenic.database.drop_materialized_view(name)
+        adapter.drop_materialized_view(name)
       else
-        Scenic.database.drop_view(name)
+        adapter.drop_view(name)
       end
     end
 
@@ -96,12 +120,22 @@ module Scenic
     #   The view is initially updated with a temporary name and atomically
     #   swapped once it is successfully created with data. Cannot be combined
     #   with the :no_data option.
+    # @param database [Symbol] Override the database used for this operation.
+    #   Defaults to detecting the database from the current ActiveRecord
+    #   connection. Ignored here but recorded for rollbacks.
     # @return The database response from executing the create statement.
     #
     # @example
     #   update_view :engagement_reports, version: 3, revert_to_version: 2
     #   update_view :comments, version: 2, revert_to_version: 1, materialized: { side_by_side: true }
-    def update_view(name, version: nil, sql_definition: nil, revert_to_version: nil, materialized: false)
+    def update_view(
+      name,
+      version: nil,
+      sql_definition: nil,
+      revert_to_version: nil, # rubocop:disable Lint/UnusedMethodArgument
+      materialized: false,
+      database: nil
+    )
       if version.blank? && sql_definition.blank?
         raise(
           ArgumentError,
@@ -116,7 +150,9 @@ module Scenic
         )
       end
 
-      sql_definition ||= definition(name, version)
+      effective_database = database_for(database)
+      sql_definition ||= definition(name, version, effective_database)
+      adapter = adapter_for(database, effective_database)
 
       if materialized
         options = materialized_options(materialized)
@@ -132,14 +168,14 @@ module Scenic
           raise "a transaction is required to perform a side-by-side update"
         end
 
-        Scenic.database.update_materialized_view(
+        adapter.update_materialized_view(
           name,
           sql_definition,
           no_data: options[:no_data],
           side_by_side: options[:side_by_side]
         )
       else
-        Scenic.database.update_view(name, sql_definition)
+        adapter.update_view(name, sql_definition)
       end
     end
 
@@ -154,12 +190,21 @@ module Scenic
     # @param version [Fixnum] The version number of the view.
     # @param revert_to_version [Fixnum] The version number to rollback to on
     #   `rake db rollback`
+    # @param database [Symbol] Override the database used for this operation.
+    #   Defaults to detecting the database from the current ActiveRecord
+    #   connection. Ignored here but recorded for rollbacks.
     # @return The database response from executing the create statement.
     #
     # @example
     #   replace_view :engagement_reports, version: 3, revert_to_version: 2
     #
-    def replace_view(name, version: nil, revert_to_version: nil, materialized: false)
+    def replace_view(
+      name,
+      version: nil,
+      revert_to_version: nil, # rubocop:disable Lint/UnusedMethodArgument
+      materialized: false,
+      database: nil
+    )
       if version.blank?
         raise ArgumentError, "version is required"
       end
@@ -168,15 +213,39 @@ module Scenic
         raise ArgumentError, "Cannot replace materialized views"
       end
 
-      sql_definition = definition(name, version)
+      effective_database = database_for(database)
+      sql_definition = definition(name, version, effective_database)
 
-      Scenic.database.replace_view(name, sql_definition)
+      adapter_for(database, effective_database).replace_view(name, sql_definition)
     end
 
     private
 
-    def definition(name, version)
-      Scenic::Definition.new(name, version).to_sql
+    def database_for(explicit)
+      if explicit
+        explicit
+      elsif respond_to?(:pool) && pool.respond_to?(:db_config)
+        Scenic::DatabasePaths.database_for_config_name(pool.db_config.name)
+      else
+        :default
+      end
+    end
+
+    def adapter_for(explicit_database, effective_database)
+      registered = Scenic.configuration.databases.key?(effective_database)
+      if explicit_database || registered
+        Scenic.database(effective_database)
+      else
+        Scenic.adapter_for(connection_proxy)
+      end
+    end
+
+    def connection_proxy
+      Struct.new(:connection).new(self)
+    end
+
+    def definition(name, version, database = nil)
+      Scenic::Definition.new(name, version, database: database).to_sql
     end
 
     def materialized_options(materialized)

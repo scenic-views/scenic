@@ -75,6 +75,95 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
   end
 
+  context "when --database is omitted" do
+    it "does not call ActiveRecord::Base.configurations.configs_for" do
+      expect(ActiveRecord::Base.configurations).not_to receive(:configs_for)
+
+      run_generator ["search"]
+    end
+  end
+
+  context "when --database is :default" do
+    it "does not call ActiveRecord::Base.configurations.configs_for" do
+      expect(ActiveRecord::Base.configurations).not_to receive(:configs_for)
+
+      run_generator ["search", "--database=default"]
+    end
+  end
+
+  context "when --database points to an unconfigured database" do
+    it "raises naming the typo and the configured databases" do
+      expect {
+        run_generator ["search", "--database=secondry"]
+      }.to raise_error(ArgumentError, /secondry.*primary|primary.*secondry/m)
+    end
+  end
+
+  context "when --database is set" do
+    let(:secondary_config_hash) do
+      {
+        adapter: "postgresql",
+        database: "dummy_test2"
+      }
+    end
+
+    def hash_config(extra = {})
+      ActiveRecord::DatabaseConfigurations::HashConfig.new(
+        Rails.env,
+        "secondary",
+        secondary_config_hash.merge(extra)
+      )
+    end
+
+    def stub_secondary_config(db_config)
+      allow(ActiveRecord::Base.configurations).to receive(:configs_for).and_call_original
+      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
+        .with(env_name: Rails.env, name: "secondary")
+        .and_return(db_config)
+    end
+
+    it "creates the configured views_paths directory" do
+      stub_secondary_config(hash_config(views_paths: "db/custom_views"))
+
+      run_generator ["search", "--database=secondary"]
+
+      expect(file("db/custom_views")).to exist
+    end
+
+    it "creates db/<database>_views when views_paths is not configured" do
+      stub_secondary_config(hash_config)
+
+      run_generator ["search", "--database=secondary"]
+
+      expect(file("db/secondary_views")).to exist
+    end
+
+    it "creates db/<database>_views when configs_for returns nil" do
+      stub_secondary_config(nil)
+
+      run_generator ["search", "--database=secondary"]
+
+      expect(file("db/secondary_views")).to exist
+    end
+
+    it "writes the migration to db/migrate when migrations_paths is not configured" do
+      stub_secondary_config(hash_config)
+
+      run_generator ["search", "--database=secondary"]
+
+      expect(Dir[file("db/migrate/*_create_searches.rb").to_s]).not_to be_empty
+      expect(Dir[file("db/secondary_migrate/*_create_searches.rb").to_s]).to be_empty
+    end
+
+    it "writes the migration to the configured migrations_paths when set" do
+      stub_secondary_config(hash_config(migrations_paths: "db/secondary_migrate"))
+
+      run_generator ["search", "--database=secondary"]
+
+      expect(Dir[file("db/secondary_migrate/*_create_searches.rb").to_s]).not_to be_empty
+    end
+  end
+
   context "for views created in a schema other than 'public'" do
     it "creates a view definition" do
       view_definition = file("db/views/non_public_searches_v01.sql")

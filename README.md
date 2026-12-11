@@ -224,6 +224,101 @@ class UpdateSearchResultsToVersion2 < ActiveRecord::Migration
 end
 ```
 
+## Can I use Scenic with multiple databases?
+
+You bet! Pass `--database` when generating a view to land it under the
+secondary database's directories:
+
+```sh
+$ rails generate scenic:view analytics --database=secondary
+      create  db/secondary_views/analytics_v01.sql
+      create  db/secondary_migrate/[TIMESTAMP]_create_analytics.rb
+```
+
+The generated migration looks familiar, and the database is inferred based on
+the migration's file path:
+
+```ruby
+class CreateAnalytics < ActiveRecord::Migration[7.2]
+  def change
+    create_view :analytics
+  end
+end
+```
+
+Scenic infers which database to operate on from the active ActiveRecord
+connection, so a migration that runs under `db:migrate:secondary` automatically
+targets `:secondary`. Pass `database:` to Scenic's migration DSL methods
+explicitly when you need to override the inferred connection. For example, a
+migration that lives in primary `db/migrate/` but should still target a
+non-default database:
+
+```ruby
+def change
+  create_view :reports, version: 1, database: :secondary
+  update_view :reports, version: 2, database: :secondary
+  drop_view :reports, database: :secondary
+end
+```
+
+Run the migration for your secondary database the same way you would
+for any Rails multiple-database setup:
+
+```sh
+$ rake db:migrate:secondary
+```
+
+> **Note:** Switching `database.yml` to the nested multi-database form renames
+> the un-suffixed rake tasks. After the switch, plain `rake db:rollback` is no
+> longer available. Use `rake db:rollback:primary` (or whichever database you
+> mean to act on). This is a Rails behavior, not a Scenic one, but it can
+> surprise when adopting `--database` for the first time.
+
+### Custom paths
+
+If you need custom paths for your views or migrations, you can configure them in
+`database.yml` just like Rails' `migrations_paths`:
+
+```yaml
+# config/database.yml
+secondary:
+  database: my_secondary_db
+  migrations_paths: db/secondary_migrate
+  views_paths: db/secondary_views
+```
+
+### But I want to use a different adapter for my secondary database!
+
+If you're using different adapters for different databases, register a Scenic
+adapter for the non-default database in an initializer:
+
+```ruby
+# config/initializers/scenic.rb
+Scenic.configure do |config|
+  config.databases[:secondary] = Scenic::Adapters::Sqlite.new(SecondaryRecord)
+end
+```
+
+`SecondaryRecord` is the abstract base class Rails generates for
+`--database=secondary` models. It's like `ApplicationRecord` for the default
+database. If your app doesn't already have one, create it:
+
+```ruby
+class SecondaryRecord < ApplicationRecord
+  self.abstract_class = true
+
+  connects_to database: { writing: :secondary }
+end
+```
+
+Scenic.database(:foo)` raises `Scenic::UnknownDatabaseError` when called for a
+database that hasn't been registered with `Scenic.configure`. Make sure your
+initializer runs before any code that calls `Scenic.database(:foo)`.
+
+When Scenic infers the database from the active connection it will fall back to
+using that connection directly, so registration only matters when you want a
+custom adapter.
+
 ## I don't need this view anymore. Make it go away.
 
 Scenic gives you `drop_view` too:
@@ -232,6 +327,7 @@ Scenic gives you `drop_view` too:
 def change
   drop_view :search_results, revert_to_version: 2
   drop_view :materialized_admin_reports, revert_to_version: 3, materialized: true
+  drop_view :analytics_view, revert_to_version: 1, database: :secondary
 end
 ```
 

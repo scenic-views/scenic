@@ -12,7 +12,7 @@ module Scenic
       source_root File.expand_path("templates", __dir__)
 
       def create_views_directory
-        unless views_directory_path.exist?
+        if !views_directory_path.exist?
           empty_directory(views_directory_path)
         end
       end
@@ -29,12 +29,12 @@ module Scenic
         if creating_new_view? || destroying_initial_view?
           migration_template(
             "db/migrate/create_view.erb",
-            "db/migrate/create_#{plural_file_name}.rb"
+            File.join(migration_directory, "create_#{plural_file_name}.rb")
           )
         else
           migration_template(
             "db/migrate/update_view.erb",
-            "db/migrate/update_#{plural_file_name}_to_version_#{version}.rb"
+            File.join(migration_directory, "update_#{plural_file_name}_to_version_#{version}.rb")
           )
         end
       end
@@ -81,7 +81,15 @@ module Scenic
       end
 
       def views_directory_path
-        @views_directory_path ||= Rails.root.join("db", "views")
+        @views_directory_path ||= Scenic::DatabasePaths.views_path(database)
+      end
+
+      def migration_directory
+        Scenic::DatabasePaths.migrations_path(database)
+      end
+
+      def different_database_set?
+        database && database != :default
       end
 
       def version_regex
@@ -93,11 +101,11 @@ module Scenic
       end
 
       def definition
-        Scenic::Definition.new(plural_file_name, version)
+        Scenic::Definition.new(plural_file_name, version, database: database)
       end
 
       def previous_definition
-        Scenic::Definition.new(plural_file_name, previous_version)
+        Scenic::Definition.new(plural_file_name, previous_version, database: database)
       end
 
       def destroying?
@@ -118,6 +126,10 @@ module Scenic
         else
           ""
         end
+      end
+
+      def update_view_options
+        ""
       end
 
       def destroying_initial_view?

@@ -7,6 +7,16 @@ class SearchInAHaystack < ActiveRecord::Base
 end
 
 describe Scenic::SchemaDumper, :db do
+  it "dumps views from the dumped connection without consulting Scenic.database" do
+    Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
+    allow(Scenic).to receive(:database).and_raise(Scenic::UnknownDatabaseError)
+    stream = StringIO.new
+
+    dump_schema(stream)
+
+    expect(stream.string).to include('create_view "searches"')
+  end
+
   it "dumps a create_view for a view in the database" do
     view_definition = "SELECT 'needle'::text AS haystack"
     Search.connection.create_view :searches, sql_definition: view_definition

@@ -45,11 +45,8 @@ module Scenic
     end
 
     def views_in_dumped_schemas
-      if dumping_each_schema?
-        Scenic.database.views(schemas: @dump_schemas)
-      else
-        Scenic.database.views
-      end
+      schemas = @dump_schemas if dumping_each_schema?
+      Scenic::Adapters::Postgres::Views.new(@connection, schemas: schemas).all
     end
 
     # `pg_get_viewdef` only qualifies names that are off the search path, so

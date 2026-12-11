@@ -27,6 +27,12 @@ describe Scenic::CommandRecorder do
         [:drop_view, [:greetings], {materialized: true}]
       ]
     end
+
+    it "preserves the database kwarg when reverting to drop_view" do
+      recorder.revert { recorder.create_view :greetings, database: :secondary }
+
+      expect(replayed_commands).to eq [[:drop_view, [:greetings], {database: :secondary}]]
+    end
   end
 
   describe "#drop_view" do
@@ -40,6 +46,12 @@ describe Scenic::CommandRecorder do
       recorder.revert { recorder.drop_view :users, revert_to_version: 3 }
 
       expect(replayed_commands).to eq [[:create_view, [:users], {version: 3}]]
+    end
+
+    it "preserves the database kwarg through inversion" do
+      recorder.revert { recorder.drop_view :users, revert_to_version: 3, database: :secondary }
+
+      expect(replayed_commands).to eq [[:create_view, [:users], {version: 3, database: :secondary}]]
     end
 
     it "raises when reverting without revert_to_version set" do
@@ -59,6 +71,12 @@ describe Scenic::CommandRecorder do
       recorder.revert { recorder.update_view :users, version: 2, revert_to_version: 1 }
 
       expect(replayed_commands).to eq [[:update_view, [:users], {version: 1}]]
+    end
+
+    it "preserves the database kwarg through inversion" do
+      recorder.revert { recorder.update_view :users, version: 2, revert_to_version: 1, database: :secondary }
+
+      expect(replayed_commands).to eq [[:update_view, [:users], {version: 1, database: :secondary}]]
     end
 
     it "raises when reverting without revert_to_version set" do
@@ -98,6 +116,12 @@ describe Scenic::CommandRecorder do
       recorder.revert { recorder.replace_view :users, version: 2, revert_to_version: 1 }
 
       expect(replayed_commands).to eq [[:replace_view, [:users], {version: 1}]]
+    end
+
+    it "preserves the database kwarg through inversion" do
+      recorder.revert { recorder.replace_view :users, version: 2, revert_to_version: 1, database: :secondary }
+
+      expect(replayed_commands).to eq [[:replace_view, [:users], {version: 1, database: :secondary}]]
     end
 
     it "raises when reverting without revert_to_version set" do
