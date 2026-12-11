@@ -1,21 +1,5 @@
 require "spec_helper"
 
-class CallLog
-  attr_reader :calls
-
-  def initialize
-    @calls = []
-  end
-
-  def method_missing(name, *args, **kwargs)
-    @calls << [name, args, kwargs]
-  end
-
-  def respond_to_missing?(*)
-    true
-  end
-end
-
 describe Scenic::CommandRecorder do
   describe "#create_view" do
     it "records the created view" do
@@ -127,7 +111,7 @@ describe Scenic::CommandRecorder do
   end
 
   def replayed_commands
-    migration = CallLog.new
+    migration = MigrationCallLog.new
     recorder.replay(migration)
     migration.calls
   end
