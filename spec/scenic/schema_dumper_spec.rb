@@ -58,11 +58,11 @@ describe Scenic::SchemaDumper, :db do
   context "with views in non public schemas" do
     it "dumps a create_view including namespace for a view in the database" do
       view_definition = "SELECT 'needle'::text AS haystack"
-      Search.connection.execute "CREATE SCHEMA scenic; SET search_path TO scenic, public"
+      Search.connection.execute "CREATE SCHEMA scenic"
       Search.connection.create_view :"scenic.searches", sql_definition: view_definition
       stream = StringIO.new
 
-      dump_schema(stream)
+      with_search_path("scenic, public") { dump_schema(stream) }
 
       output = stream.string
       expect(output).to include 'create_view "scenic.searches",'
@@ -71,36 +71,37 @@ describe Scenic::SchemaDumper, :db do
     end
 
     it "sorts dependency order when views exist in a non-public schema" do
-      Search.connection.execute("CREATE SCHEMA IF NOT EXISTS scenic; SET search_path TO public, scenic")
+      Search.connection.execute("CREATE SCHEMA IF NOT EXISTS scenic")
       Search.connection.execute("CREATE VIEW scenic.apples AS SELECT 1;")
       Search.connection.execute("CREATE VIEW scenic.bananas AS SELECT 2;")
       Search.connection.execute("CREATE OR REPLACE VIEW scenic.apples AS SELECT * FROM scenic.bananas;")
       stream = StringIO.new
 
-      dump_schema(stream)
+      with_search_path("public, scenic") { dump_schema(stream) }
       views = stream.string.lines.grep(/create_view/).map do |view_line|
         view_line.match('create_view "(?<name>.*)"')[:name]
       end
       expect(views).to eq(%w[scenic.bananas scenic.apples])
 
-      Search.connection.execute("DROP SCHEMA IF EXISTS scenic CASCADE; SET search_path TO public")
+      Search.connection.execute("DROP SCHEMA IF EXISTS scenic CASCADE")
     end
 
     it "sorts dependencies between views in different schemas on the search path" do
       Search.connection.execute(<<~SQL)
         CREATE SCHEMA analytics;
         CREATE SCHEMA raw;
-        SET search_path TO analytics, raw, public;
         CREATE VIEW raw.events AS SELECT 1 AS n;
         CREATE VIEW analytics.report AS SELECT n FROM raw.events;
       SQL
       stream = StringIO.new
 
-      dump_schema(stream)
+      with_search_path("analytics, raw, public") { dump_schema(stream) }
 
       expect(dumped_view_names(stream.string)).to eq %w[raw.events analytics.report]
       Search.connection.execute("DROP SCHEMA analytics CASCADE; DROP SCHEMA raw CASCADE")
-      silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      with_search_path("analytics, raw, public") do
+        silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      end
       expect(Search.connection.select_value("SELECT n FROM analytics.report")).to eq 1
     end
 
@@ -123,14 +124,14 @@ describe Scenic::SchemaDumper, :db do
     end
 
     it "dumps indexes on public materialized views alongside other schemas" do
-      Search.connection.execute("CREATE SCHEMA scenic; SET search_path TO public, scenic")
+      Search.connection.execute("CREATE SCHEMA scenic")
       Search.connection.create_view :searches,
         materialized: true,
         sql_definition: "SELECT 'needle'::text AS haystack"
       Search.connection.add_index :searches, :haystack
       stream = StringIO.new
 
-      dump_schema(stream)
+      with_search_path("public, scenic") { dump_schema(stream) }
 
       Search.connection.drop_view :searches, materialized: true
       Search.connection.execute("DROP SCHEMA scenic CASCADE")
@@ -190,14 +191,12 @@ describe Scenic::SchemaDumper, :db do
   context "with views using unexpected characters, name including namespace" do
     it "dumps a create_view for a view in the database" do
       view_definition = "SELECT 'needle'::text AS haystack"
-      Search.connection.execute(
-        "CREATE SCHEMA scenic; SET search_path TO scenic, public"
-      )
+      Search.connection.execute("CREATE SCHEMA scenic")
       Search.connection.create_view 'scenic."search in a haystack"',
         sql_definition: view_definition
       stream = StringIO.new
 
-      dump_schema(stream)
+      with_search_path("scenic, public") { dump_schema(stream) }
 
       output = stream.string
       expect(output).to include 'create_view "scenic.\"search in a haystack\"",'

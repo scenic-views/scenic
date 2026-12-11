@@ -202,10 +202,11 @@ module Scenic
             ActiveRecord::Base.connection.execute <<-SQL
               CREATE SCHEMA scenic;
               CREATE VIEW scenic.more_parents AS SELECT text 'Maarten' AS name;
-              SET search_path TO scenic, public;
             SQL
 
-            expect(adapter.views.map(&:name)).to eq [
+            views = with_search_path("scenic, public") { adapter.views }
+
+            expect(views.map(&:name)).to eq [
               "parents",
               "scenic.more_parents"
             ]

@@ -12,6 +12,14 @@ module DatabaseSchemaHelpers
     ActiveRecord::Base.connection
   end
 
+  def with_search_path(search_path)
+    original = ar_connection.schema_search_path
+    ar_connection.schema_search_path = search_path
+    yield
+  ensure
+    ar_connection.schema_search_path = original
+  end
+
   def create_materialized_view(name, sql)
     ar_connection.execute("CREATE MATERIALIZED VIEW #{name} AS #{sql}")
   end
