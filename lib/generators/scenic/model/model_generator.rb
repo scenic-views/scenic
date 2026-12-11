@@ -12,12 +12,7 @@ module Scenic
       source_root File.expand_path("templates", __dir__)
 
       def invoke_rails_model_generator
-        invoke "model",
-          [file_path.singularize],
-          options.merge(
-            fixture_replacement: false,
-            migration: false
-          )
+        invoke "model", [file_path.singularize], rails_model_options
       end
 
       def inject_model_methods
@@ -33,6 +28,16 @@ module Scenic
       end
 
       private
+
+      # Rails' model generator makes a `<Name>Record` parent for any database.
+      def rails_model_options
+        model_options = options.merge(fixture_replacement: false, migration: false)
+        if Scenic::DatabasePaths.default?(database)
+          model_options.except("database")
+        else
+          model_options
+        end
+      end
 
       def evaluate_template(source)
         source = File.expand_path(find_in_source_paths(source.to_s))

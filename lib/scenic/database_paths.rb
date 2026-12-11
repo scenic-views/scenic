@@ -29,10 +29,18 @@ module Scenic
       end
     end
 
+    # Matches the path Rails' own generators use for `--database`.
     def self.migrations_path(database)
-      return "db/migrate" if default?(database)
+      return default_migrations_path if default?(database)
 
-      configured_migrations_path(database) || "db/migrate"
+      configured_migrations_path(database) || default_migrations_path
+    end
+
+    # True for a non-primary config that runs the primary's migrations
+    # because it has no `migrations_paths` of its own.
+    def self.shares_primary_migrations?(name)
+      config = db_config(name)
+      !config.nil? && config != primary_config && runs_primary_migrations?(config)
     end
 
     def self.default?(database)
@@ -48,6 +56,10 @@ module Scenic
 
     def self.migrations_path_for(db_config)
       Array(db_config.migrations_paths).first || "db/migrate"
+    end
+
+    def self.default_migrations_path
+      Rails.application.config.paths["db/migrate"].to_ary.first
     end
 
     def self.configured_views_path(database)
@@ -73,7 +85,7 @@ module Scenic
       ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
     end
 
-    private_class_method :runs_primary_migrations?, :migrations_path_for,
+    private_class_method :runs_primary_migrations?, :migrations_path_for, :default_migrations_path,
       :configured_views_path, :configured_migrations_path, :primary_config,
       :db_config, :configs
   end

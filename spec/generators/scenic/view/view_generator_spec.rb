@@ -83,6 +83,17 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
   end
 
+  context "when the app configures its migrations path" do
+    it "writes the migration there" do
+      allow(Rails.application.config.paths["db/migrate"]).to receive(:to_ary)
+        .and_return(["db/custom_migrate"])
+
+      run_generator ["search"]
+
+      expect(Dir[file("db/custom_migrate/*_create_searches.rb").to_s]).not_to be_empty
+    end
+  end
+
   context "when --database is :default" do
     it "does not call ActiveRecord::Base.configurations.configs_for" do
       expect(ActiveRecord::Base.configurations).not_to receive(:configs_for)
@@ -91,11 +102,20 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
   end
 
+  context "when --database names the primary database" do
+    it "writes the definition where primary migrations read it" do
+      run_generator ["search", "--database=primary"]
+
+      expect(file("db/views/searches_v01.sql")).to exist
+      expect(file("db/primary_views")).not_to exist
+    end
+  end
+
   context "when --database points to an unconfigured database" do
     it "raises naming the typo and the configured databases" do
       expect {
         run_generator ["search", "--database=secondry"]
-      }.to raise_error(ArgumentError, /secondry.*primary|primary.*secondry/m)
+      }.to raise_error(Thor::Error, /secondry.*primary|primary.*secondry/m)
     end
   end
 
@@ -121,7 +141,9 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
 
     it "creates the configured views_paths directory" do
-      stub_secondary_config(hash_config(views_paths: "db/custom_views"))
+      stub_secondary_config(
+        hash_config(views_paths: "db/custom_views", migrations_paths: "db/secondary_migrate")
+      )
 
       run_generator ["search", "--database=secondary"]
 
@@ -129,20 +151,21 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
 
     it "creates db/<database>_views when views_paths is not configured" do
-      stub_secondary_config(hash_config)
+      stub_secondary_config(hash_config(migrations_paths: "db/secondary_migrate"))
 
       run_generator ["search", "--database=secondary"]
 
       expect(file("db/secondary_views")).to exist
     end
 
-    it "writes the migration to db/migrate when migrations_paths is not configured" do
+    it "writes for the primary and warns when migrations_paths is not configured" do
       stub_secondary_config(hash_config)
 
-      run_generator ["search", "--database=secondary"]
+      output = run_generator ["search", "--database=secondary"]
 
       expect(Dir[file("db/migrate/*_create_searches.rb").to_s]).not_to be_empty
-      expect(Dir[file("db/secondary_migrate/*_create_searches.rb").to_s]).to be_empty
+      expect(file("db/views/searches_v01.sql")).to exist
+      expect(output).to include "secondary has no migrations_paths"
     end
 
     it "writes the migration to the configured migrations_paths when set" do

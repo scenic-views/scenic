@@ -57,16 +57,28 @@ module Scenic
       end
 
       def validated_database
-        @validated_database ||= begin
-          name = options[:database].to_sym
-          if name == :default || configured_database_names.include?(name)
-            name
-          else
-            raise ArgumentError,
-              "Unknown database :#{name}. Configured databases: " \
-              "#{configured_database_names.inspect}"
-          end
+        @validated_database ||= scenic_database_for(options[:database])
+      end
+
+      def scenic_database_for(name)
+        return Scenic::DatabasePaths::DEFAULT if name == "default"
+
+        unless configured_database_names.include?(name.to_sym)
+          raise Thor::Error,
+            "Unknown database :#{name}. Configured databases: " \
+            "#{configured_database_names.inspect}"
         end
+        warn_about_shared_migrations(name)
+        Scenic::DatabasePaths.database_named(name)
+      end
+
+      def warn_about_shared_migrations(name)
+        return unless Scenic::DatabasePaths.shares_primary_migrations?(name)
+
+        say_status :warning,
+          "#{name} has no migrations_paths, so Rails runs db/migrate against it " \
+          "and the primary database. Writing this view for the primary database.",
+          :yellow
       end
 
       def configured_database_names
