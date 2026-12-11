@@ -1,6 +1,7 @@
 require "scenic/configuration"
 require "scenic/adapters/postgres"
 require "scenic/command_recorder"
+require "scenic/connection_proxy"
 require "scenic/database_paths"
 require "scenic/definition"
 require "scenic/railtie"
@@ -41,18 +42,29 @@ module Scenic
     configuration.database_adapter(name)
   end
 
-  # Returns a Scenic adapter scoped to the given connectable.
+  # Returns the Scenic adapter for the connectable's database, bound to the
+  # connectable's connection.
   #
-  # The connectable is anything that responds to `.connection`, but is typically
-  # an ActiveRecord model class. This is the connection-first entry point used
-  # by generated materialized view models so that operations on, say, a
-  # `--database=secondary` model run against the secondary connection without
-  # consulting Scenic.configuration.
+  # Generated materialized view models use this so that a model on a secondary
+  # database refreshes through its own connection. The adapter is the one
+  # registered for the connectable's database with {Scenic.configure}, or an
+  # {Adapters::Postgres} when none is registered. Registered adapters that
+  # respond to `with_connectable` are rebound to the connectable. Others are
+  # returned as they are.
   #
-  # @param connectable [#connection] An object that returns the connection for
-  #   fScenic to use.
-  # @return [Scenic::Adapters::Postgres]
+  # @param connectable [#connection, #connection_db_config] typically an
+  #   ActiveRecord model class
+  # @return the database adapter
   def self.adapter_for(connectable)
-    Adapters::Postgres.new(connectable)
+    database = DatabasePaths.database_for(connectable.connection_db_config)
+    adapter = configuration.databases[database]
+
+    if adapter.nil?
+      Adapters::Postgres.new(connectable)
+    elsif adapter.respond_to?(:with_connectable)
+      adapter.with_connectable(connectable)
+    else
+      adapter
+    end
   end
 end

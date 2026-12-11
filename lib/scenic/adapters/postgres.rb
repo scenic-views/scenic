@@ -43,6 +43,15 @@ module Scenic
         @connectable = connectable
       end
 
+      # Returns a copy of this adapter that uses `connectable` for its
+      # connection.
+      #
+      # @param [#connection] connectable
+      # @return [Scenic::Adapters::Postgres]
+      def with_connectable(connectable)
+        dup.tap { |adapter| adapter.connectable = connectable }
+      end
+
       # Returns an array of views in the database.
       #
       # This collection of views is used by the [Scenic::SchemaDumper] to
@@ -280,6 +289,7 @@ module Scenic
       private
 
       attr_reader :connectable
+      protected attr_writer :connectable
       delegate :execute, :quote_table_name, to: :connection
 
       def raise_unless_materialized_views_supported
