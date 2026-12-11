@@ -7,4 +7,12 @@ module RailsConfigurationHelpers
     ActiveRecord::Base.table_name_prefix = ""
     ActiveRecord::Base.table_name_suffix = ""
   end
+
+  def with_dump_schemas(dump_schemas)
+    original = ActiveRecord.dump_schemas
+    ActiveRecord.dump_schemas = dump_schemas
+    yield
+  ensure
+    ActiveRecord.dump_schemas = original
+  end
 end

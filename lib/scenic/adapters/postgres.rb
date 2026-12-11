@@ -48,9 +48,12 @@ module Scenic
       # This collection of views is used by the [Scenic::SchemaDumper] to
       # populate the `schema.rb` file.
       #
+      # @param schemas [Array<String>, nil] The schemas to list views from.
+      #   Defaults to the schemas on the connection's search path.
+      #
       # @return [Array<Scenic::View>]
-      def views
-        Views.new(connection).all
+      def views(schemas: nil)
+        Views.new(connection, schemas: schemas).all
       end
 
       # Creates a view in the database.

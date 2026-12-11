@@ -85,6 +85,58 @@ describe Scenic::SchemaDumper, :db do
 
       Search.connection.execute("DROP SCHEMA IF EXISTS scenic CASCADE; SET search_path TO public")
     end
+
+    it "sorts dependencies between views in different schemas on the search path" do
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA analytics;
+        CREATE SCHEMA raw;
+        SET search_path TO analytics, raw, public;
+        CREATE VIEW raw.events AS SELECT 1 AS n;
+        CREATE VIEW analytics.report AS SELECT n FROM raw.events;
+      SQL
+      stream = StringIO.new
+
+      dump_schema(stream)
+
+      expect(dumped_view_names(stream.string)).to eq %w[raw.events analytics.report]
+      Search.connection.execute("DROP SCHEMA analytics CASCADE; DROP SCHEMA raw CASCADE")
+      silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      expect(Search.connection.select_value("SELECT n FROM analytics.report")).to eq 1
+    end
+
+    it "sorts dependencies between views in different schemas when dumping all schemas" do
+      skip "Rails dumps other schemas starting in 8.1" if ActiveRecord.gem_version < Gem::Version.new("8.1")
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA analytics;
+        CREATE SCHEMA raw;
+        CREATE VIEW raw.events AS SELECT 1 AS n;
+        CREATE VIEW analytics.report AS SELECT n FROM raw.events;
+      SQL
+      stream = StringIO.new
+
+      with_dump_schemas(:all) { dump_schema(stream) }
+
+      expect(dumped_view_names(stream.string)).to eq %w[raw.events analytics.report]
+      Search.connection.execute("DROP SCHEMA analytics CASCADE; DROP SCHEMA raw CASCADE")
+      silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      expect(Search.connection.select_value("SELECT n FROM analytics.report")).to eq 1
+    end
+
+    it "dumps indexes on public materialized views alongside other schemas" do
+      Search.connection.execute("CREATE SCHEMA scenic; SET search_path TO public, scenic")
+      Search.connection.create_view :searches,
+        materialized: true,
+        sql_definition: "SELECT 'needle'::text AS haystack"
+      Search.connection.add_index :searches, :haystack
+      stream = StringIO.new
+
+      dump_schema(stream)
+
+      Search.connection.drop_view :searches, materialized: true
+      Search.connection.execute("DROP SCHEMA scenic CASCADE")
+      silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      expect(Search.connection.index_exists?(:searches, :haystack)).to be true
+    end
   end
 
   it "handles active record table name prefixes and suffixes" do
@@ -165,5 +217,9 @@ describe Scenic::SchemaDumper, :db do
       )
       expect(haystack).to eq "needle"
     end
+  end
+
+  def dumped_view_names(schema)
+    schema.scan(/create_view "(.*?)"/).flatten
   end
 end

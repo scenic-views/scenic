@@ -4,8 +4,9 @@ module Scenic
       # Fetches defined views from the postgres connection.
       # @api private
       class Views
-        def initialize(connection)
+        def initialize(connection, schemas: nil)
           @connection = connection
+          @schemas = schemas
         end
 
         # All of the views that this connection has defined, sorted according to
@@ -37,7 +38,7 @@ module Scenic
         def tsorted_views(views_names)
           views_hash = TSortableHash.new
 
-          ::Scenic.database.execute(DEPENDENT_SQL).each do |relation|
+          ::Scenic.database.execute(format(DEPENDENT_SQL, schemas: schemas_sql)).each do |relation|
             source_v = [
               relation["source_schema"],
               relation["source_table"]
@@ -62,7 +63,13 @@ module Scenic
           views_hash.tsort
         end
 
-        attr_reader :connection
+        attr_reader :connection, :schemas
+
+        def schemas_sql
+          return "current_schemas(false)" if schemas.nil?
+
+          "ARRAY[#{schemas.map { |schema| connection.quote(schema) }.join(", ")}]::name[]"
+        end
 
         # Query for the dependencies between views
         DEPENDENT_SQL = <<~SQL.freeze
@@ -76,7 +83,7 @@ module Scenic
           JOIN pg_class as source_table ON pg_depend.refobjid = source_table.oid
           JOIN pg_namespace dependent_ns ON dependent_ns.oid = dependent_view.relnamespace
           JOIN pg_namespace source_ns ON source_ns.oid = source_table.relnamespace
-          WHERE dependent_ns.nspname = ANY (current_schemas(false)) AND source_ns.nspname = ANY (current_schemas(false))
+          WHERE dependent_ns.nspname = ANY (%{schemas}) AND source_ns.nspname = ANY (%{schemas})
           AND source_table.relname != dependent_view.relname
           AND source_table.relkind IN ('m', 'v') AND dependent_view.relkind IN ('m', 'v')
           ORDER BY dependent_view.relname;
@@ -106,7 +113,7 @@ module Scenic
               c.relkind IN ('m', 'v')
               AND c.relname NOT IN (SELECT extname FROM pg_extension)
               AND c.relname != 'pg_stat_statements_info'
-              AND n.nspname = ANY (current_schemas(false))
+              AND n.nspname = ANY (#{schemas_sql})
             ORDER BY c.oid
           SQL
         end
