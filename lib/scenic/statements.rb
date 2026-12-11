@@ -75,7 +75,7 @@ module Scenic
     #   defaults to false.
     # @param database [Symbol] Override the database used for this operation.
     #   Defaults to detecting the database from the current ActiveRecord
-    #   connection. Ignored here but recorded for rollbacks.
+    #   connection.
     # @return The database response from executing the drop statement.
     #
     # @example Drop a view, rolling back to version 3 on rollback
@@ -121,7 +121,7 @@ module Scenic
     #   with the :no_data option.
     # @param database [Symbol] Override the database used for this operation.
     #   Defaults to detecting the database from the current ActiveRecord
-    #   connection. Ignored here but recorded for rollbacks.
+    #   connection.
     # @return The database response from executing the create statement.
     #
     # @example
@@ -191,7 +191,7 @@ module Scenic
     #   `rake db rollback`
     # @param database [Symbol] Override the database used for this operation.
     #   Defaults to detecting the database from the current ActiveRecord
-    #   connection. Ignored here but recorded for rollbacks.
+    #   connection.
     # @return The database response from executing the create statement.
     #
     # @example

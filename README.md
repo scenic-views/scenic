@@ -235,23 +235,29 @@ $ rails generate scenic:view analytics --database=secondary
       create  db/secondary_migrate/[TIMESTAMP]_create_analytics.rb
 ```
 
-The generated migration looks familiar, and the database is inferred based on
-the migration's file path:
+The generated migration looks familiar. Scenic picks the database from the
+connection the migration runs on, so it needs no `database:` argument:
 
 ```ruby
-class CreateAnalytics < ActiveRecord::Migration[7.2]
+class CreateAnalytics < ActiveRecord::Migration[8.1]
   def change
     create_view :analytics
   end
 end
 ```
 
-Scenic infers which database to operate on from the active ActiveRecord
-connection, so a migration that runs under `db:migrate:secondary` automatically
-targets `:secondary`. Pass `database:` to Scenic's migration DSL methods
-explicitly when you need to override the inferred connection. For example, a
-migration that lives in primary `db/migrate/` but should still target a
-non-default database:
+A migration that runs under `db:migrate:secondary` targets `:secondary`, and
+Scenic runs its view changes on that migration's connection and transaction.
+
+If the secondary database has no `migrations_paths`, Rails runs `db/migrate`
+against both databases. Scenic treats it as the primary in that case, reading
+views from `db/views`, and the generator warns about it.
+
+Pass `database:` to Scenic's migration methods when a migration should change a
+different database from the one it runs on. That database needs an adapter
+registered with `Scenic.configure` (see below). Its changes run on that
+adapter's connection, outside the migration's transaction, and Rails records
+the migration as run only on the database the migration ran on:
 
 ```ruby
 def change
@@ -290,12 +296,14 @@ secondary:
 ### But I want to use a different adapter for my secondary database!
 
 If you're using different adapters for different databases, register a Scenic
-adapter for the non-default database in an initializer:
+adapter for the non-default database in an initializer. Here
+`MySqliteAdapter` stands in for an adapter from one of the [adapter
+libraries](#when-will-you-support-mysql-sqlite-or-other-databases):
 
 ```ruby
 # config/initializers/scenic.rb
 Scenic.configure do |config|
-  config.databases[:secondary] = Scenic::Adapters::Sqlite.new(SecondaryRecord)
+  config.databases[:secondary] = MySqliteAdapter.new(SecondaryRecord)
 end
 ```
 
@@ -311,13 +319,16 @@ class SecondaryRecord < ApplicationRecord
 end
 ```
 
-Scenic.database(:foo)` raises `Scenic::UnknownDatabaseError` when called for a
-database that hasn't been registered with `Scenic.configure`. Make sure your
-initializer runs before any code that calls `Scenic.database(:foo)`.
+`Scenic.database(:foo)`, and `database: :foo` in a migration, raise
+`Scenic::UnknownDatabaseError` for a database that hasn't been registered with
+`Scenic.configure`. Make sure your initializer runs before any code that calls
+`Scenic.database(:foo)`.
 
-When Scenic infers the database from the active connection it will fall back to
-using that connection directly, so registration only matters when you want a
-custom adapter.
+When a migration or a generated model uses its own database, Scenic binds the
+registered adapter to that connection if the adapter supports it, as
+`Scenic::Adapters::Postgres` does with `with_connectable`. Without a registered adapter it uses a
+Postgres adapter on that connection, so you only need to register one for a
+custom adapter or for `database:` and `Scenic.database` calls.
 
 ## I don't need this view anymore. Make it go away.
 
