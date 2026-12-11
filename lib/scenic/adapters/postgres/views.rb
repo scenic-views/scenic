@@ -38,7 +38,7 @@ module Scenic
         def tsorted_views(views_names)
           views_hash = TSortableHash.new
 
-          ::Scenic.database.execute(format(DEPENDENT_SQL, schemas: schemas_sql)).each do |relation|
+          connection.select_all(DEPENDENT_SQL, "Scenic", [schemas_bind]).each do |relation|
             source_v = [
               relation["source_schema"],
               relation["source_table"]
@@ -65,10 +65,10 @@ module Scenic
 
         attr_reader :connection, :schemas
 
-        def schemas_sql
-          return "current_schemas(false)" if schemas.nil?
-
-          "ARRAY[#{schemas.map { |schema| connection.quote(schema) }.join(", ")}]::name[]"
+        # With no schemas given, the queries fall back to the search path.
+        def schemas_bind
+          type = ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array.new(ActiveRecord::Type::String.new)
+          ActiveRecord::Relation::QueryAttribute.new("schemas", schemas, type)
         end
 
         # Query for the dependencies between views
@@ -83,7 +83,8 @@ module Scenic
           JOIN pg_class as source_table ON pg_depend.refobjid = source_table.oid
           JOIN pg_namespace dependent_ns ON dependent_ns.oid = dependent_view.relnamespace
           JOIN pg_namespace source_ns ON source_ns.oid = source_table.relnamespace
-          WHERE dependent_ns.nspname = ANY (%{schemas}) AND source_ns.nspname = ANY (%{schemas})
+          WHERE dependent_ns.nspname = ANY (COALESCE($1::name[], current_schemas(false)))
+          AND source_ns.nspname = ANY (COALESCE($1::name[], current_schemas(false)))
           AND source_table.relname != dependent_view.relname
           AND source_table.relkind IN ('m', 'v') AND dependent_view.relkind IN ('m', 'v')
           ORDER BY dependent_view.relname;
@@ -101,7 +102,7 @@ module Scenic
         private_constant :TSortableHash
 
         def views_from_postgres
-          connection.execute(<<-SQL)
+          connection.select_all(<<-SQL, "Scenic", [schemas_bind])
             SELECT
               c.relname as viewname,
               pg_get_viewdef(c.oid) AS definition,
@@ -113,7 +114,7 @@ module Scenic
               c.relkind IN ('m', 'v')
               AND c.relname NOT IN (SELECT extname FROM pg_extension)
               AND c.relname != 'pg_stat_statements_info'
-              AND n.nspname = ANY (#{schemas_sql})
+              AND n.nspname = ANY (COALESCE($1::name[], current_schemas(false)))
             ORDER BY c.oid
           SQL
         end
