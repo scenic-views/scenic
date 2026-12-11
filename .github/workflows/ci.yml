@@ -31,8 +31,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["3.4", "3.3"]
-        rails: ["8.1", "8.0", "7.2"]
+        ruby: ["4.0", "3.4", "3.3"]
+        rails: ["8.1"]
         continue-on-error: [false]
         include:
           - ruby: "3.4"
