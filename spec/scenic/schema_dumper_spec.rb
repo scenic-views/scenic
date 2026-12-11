@@ -138,6 +138,19 @@ describe Scenic::SchemaDumper, :db do
       silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
       expect(Search.connection.index_exists?(:searches, :haystack)).to be true
     end
+
+    it "dumps indexes on public materialized views when public is off the search path" do
+      Search.connection.create_view :searches,
+        materialized: true,
+        sql_definition: "SELECT 'needle'::text AS haystack"
+      Search.connection.add_index :searches, :haystack
+      Search.connection.execute("CREATE SCHEMA scenic")
+      stream = StringIO.new
+
+      with_search_path("scenic") { with_dump_schemas(:all) { dump_schema(stream) } }
+
+      expect(stream.string).to include 'add_index "public.searches", ["haystack"]'
+    end
   end
 
   it "handles active record table name prefixes and suffixes" do

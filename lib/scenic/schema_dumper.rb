@@ -14,8 +14,10 @@ module Scenic
     end
 
     def views(stream)
-      outside_schema_loop do
-        dumpable_views_in_database = views_in_dumped_schemas.reject do |view|
+      views_in_database = with_search_path_before_dump { views_in_dumped_schemas }
+
+      as_public_schema do
+        dumpable_views_in_database = views_in_database.reject do |view|
           ignored?(view.name)
         end
 
@@ -50,19 +52,35 @@ module Scenic
       end
     end
 
-    # Definitions are rendered against the search path that `db:schema:load`
-    # uses. Scenic leaves `public` off view names, which `relation_name` needs.
-    def outside_schema_loop
+    # `pg_get_viewdef` only qualifies names that are off the search path, so
+    # definitions are rendered against the path `db:schema:load` will use.
+    def with_search_path_before_dump(&)
       return yield unless dumping_each_schema?
 
-      search_path, current_schema_name = @connection.schema_search_path, schema_name
+      with_search_path(@search_path_before_dump, &)
+    end
+
+    # Scenic leaves `public` off view names, so indexes and `ignored?` see the
+    # same search path and `schema_name` that Rails' loop has for `public`.
+    def as_public_schema(&)
+      return yield unless dumping_each_schema?
+
+      current_schema_name = schema_name
       begin
-        @connection.schema_search_path = @search_path_before_dump
         self.schema_name = "public"
+        with_search_path("public", &)
+      ensure
+        self.schema_name = current_schema_name
+      end
+    end
+
+    def with_search_path(search_path)
+      current_search_path = @connection.schema_search_path
+      begin
+        @connection.schema_search_path = search_path
         yield
       ensure
-        @connection.schema_search_path = search_path
-        self.schema_name = current_schema_name
+        @connection.schema_search_path = current_search_path
       end
     end
   end
