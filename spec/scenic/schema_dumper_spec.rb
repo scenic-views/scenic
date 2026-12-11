@@ -6,6 +6,11 @@ class SearchInAHaystack < ActiveRecord::Base
   self.table_name = '"search in a haystack"'
 end
 
+class SecondaryDatabaseRecord < ActiveRecord::Base
+  self.abstract_class = true
+  connects_to database: {writing: :secondary}
+end
+
 describe Scenic::SchemaDumper, :db do
   it "dumps views from the dumped connection without consulting Scenic.database" do
     Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
@@ -15,6 +20,42 @@ describe Scenic::SchemaDumper, :db do
     dump_schema(stream)
 
     expect(stream.string).to include('create_view "searches"')
+  end
+
+  it "dumps views through the adapter configured for the dumped database" do
+    view = Scenic::View.new(name: "from_adapter", definition: "SELECT 1", materialized: false)
+    configuration = Scenic::Configuration.new
+    configuration.database = double("ThirdPartyAdapter", views: [view])
+    allow(Scenic).to receive(:configuration).and_return(configuration)
+    stream = StringIO.new
+
+    dump_schema(stream)
+
+    expect(stream.string).to include 'create_view "from_adapter"'
+  end
+
+  it "dumps no views from a connection Scenic's Postgres adapter can't read" do
+    Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
+    allow(Search.connection).to receive(:adapter_name).and_return("SQLite")
+    stream = StringIO.new
+
+    dump_schema(stream)
+
+    expect(stream.string).not_to include "create_view"
+  end
+
+  it "dumps only the secondary database's views from its pool" do
+    Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
+    secondary = SecondaryDatabaseRecord.connection
+    secondary.create_view :reports, sql_definition: "SELECT 1 AS total"
+    stream = StringIO.new
+
+    ActiveRecord::SchemaDumper.dump(SecondaryDatabaseRecord.connection_pool, stream)
+
+    expect(stream.string).to include 'create_view "reports"'
+    expect(stream.string).not_to include 'create_view "searches"'
+  ensure
+    secondary&.drop_view :reports
   end
 
   it "dumps a create_view for a view in the database" do

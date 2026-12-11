@@ -45,8 +45,23 @@ module Scenic
     end
 
     def views_in_dumped_schemas
-      schemas = @dump_schemas if dumping_each_schema?
-      Scenic::Adapters::Postgres::Views.new(@connection, schemas: schemas).all
+      adapter = scenic_adapter
+      return [] if adapter.nil?
+
+      if dumping_each_schema?
+        adapter.views(schemas: @dump_schemas)
+      else
+        adapter.views
+      end
+    end
+
+    # Rails dumps every database through this module, including ones Scenic's
+    # Postgres adapter can't read, such as a SQLite cache database.
+    def scenic_adapter
+      adapter = Scenic.adapter_for(Scenic::ConnectionProxy.new(@connection))
+      return adapter unless adapter.is_a?(Scenic::Adapters::Postgres)
+
+      adapter if @connection.adapter_name.match?(/postg/i)
     end
 
     # `pg_get_viewdef` only qualifies names that are off the search path, so
