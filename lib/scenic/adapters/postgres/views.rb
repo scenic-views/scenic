@@ -17,50 +17,32 @@ module Scenic
         #
         # @return [Array<Scenic::View>]
         def all
-          scenic_views = views_from_postgres.map(&method(:to_scenic_view))
-          sort(scenic_views)
+          views = views_from_postgres.to_h do |result|
+            [result.values_at("namespace", "viewname"), to_scenic_view(result)]
+          end
+
+          sorted_relations(views).filter_map { |relation| views[relation] }
         end
 
         private
 
-        def sort(scenic_views)
-          scenic_view_names = scenic_views.map(&:name)
+        # Relations are [schema, name] pairs, so views of the same name in
+        # different schemas stay apart.
+        def sorted_relations(views)
+          graph = TSortableHash.new
 
-          tsorted_views(scenic_view_names).map do |view_name|
-            scenic_views.find do |sv|
-              sv.name == view_name || sv.name == view_name.split(".").last
-            end
-          end.compact
-        end
-
-        # When dumping the views, their order must be topologically
-        # sorted to take into account dependencies
-        def tsorted_views(views_names)
-          views_hash = TSortableHash.new
-
-          connection.select_all(DEPENDENT_SQL, "Scenic", [schemas_bind]).each do |relation|
-            source_v = [
-              relation["source_schema"],
-              relation["source_table"]
-            ].compact.join(".")
-
-            dependent = [
-              relation["dependent_schema"],
-              relation["dependent_view"]
-            ].compact.join(".")
-
-            views_hash[dependent] ||= []
-            views_hash[source_v] ||= []
-            views_hash[dependent] << source_v
-
-            views_names.delete(relation["source_table"])
-            views_names.delete(relation["dependent_view"])
+          connection.select_all(DEPENDENT_SQL, "Scenic", [schemas_bind]).each do |dependency|
+            dependent = dependency.values_at("dependent_schema", "dependent_view")
+            source = dependency.values_at("source_schema", "source_table")
+            (graph[dependent] ||= []) << source
+            graph[source] ||= []
           end
 
-          # after dependencies, there might be some views left
-          # that don't have any dependencies
-          views_names.sort.each { |v| views_hash[v] ||= [] }
-          views_hash.tsort
+          views.sort_by { |_relation, view| view.name }.each do |relation, _view|
+            graph[relation] ||= []
+          end
+
+          graph.tsort
         end
 
         attr_reader :connection, :schemas
@@ -85,7 +67,7 @@ module Scenic
           JOIN pg_namespace source_ns ON source_ns.oid = source_table.relnamespace
           WHERE dependent_ns.nspname = ANY (COALESCE($1::name[], current_schemas(false)))
           AND source_ns.nspname = ANY (COALESCE($1::name[], current_schemas(false)))
-          AND source_table.relname != dependent_view.relname
+          AND source_table.oid != dependent_view.oid
           AND source_table.relkind IN ('m', 'v') AND dependent_view.relkind IN ('m', 'v')
           ORDER BY dependent_view.relname;
         SQL
