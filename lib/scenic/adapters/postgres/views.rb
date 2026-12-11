@@ -122,15 +122,7 @@ module Scenic
         def pg_identifier(name)
           return name if /^[a-zA-Z_][a-zA-Z0-9_]*$/.match?(name)
 
-          pgconn.quote_ident(name)
-        end
-
-        def pgconn
-          if defined?(PG::Connection)
-            PG::Connection
-          else
-            PGconn
-          end
+          PG::Connection.quote_ident(name)
         end
       end
     end

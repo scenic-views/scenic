@@ -106,7 +106,6 @@ describe Scenic::SchemaDumper, :db do
     end
 
     it "sorts dependencies between views in different schemas when dumping all schemas" do
-      skip "Rails dumps other schemas starting in 8.1" if ActiveRecord.gem_version < Gem::Version.new("8.1")
       Search.connection.execute(<<~SQL)
         CREATE SCHEMA analytics;
         CREATE SCHEMA raw;

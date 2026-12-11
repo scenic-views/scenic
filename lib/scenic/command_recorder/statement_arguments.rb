@@ -38,11 +38,7 @@ module Scenic
       private
 
       def keyword_hash(hash)
-        if Hash.respond_to? :ruby2_keywords_hash
-          Hash.ruby2_keywords_hash(hash)
-        else
-          hash
-        end
+        Hash.ruby2_keywords_hash(hash)
       end
 
       def options_for_revert
