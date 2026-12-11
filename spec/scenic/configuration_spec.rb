@@ -40,6 +40,18 @@ module Scenic
       expect(Scenic.database(:secondary)).to eq secondary_adapter
     end
 
+    it "treats string and symbol database names alike" do
+      secondary_adapter = double("Secondary Adapter")
+
+      Scenic.configure do |config|
+        config.databases["secondary"] = secondary_adapter
+      end
+
+      expect(Scenic.database(:secondary)).to eq secondary_adapter
+      expect(Scenic.database("secondary")).to eq secondary_adapter
+      expect(Scenic.configuration.databases[:secondary]).to eq secondary_adapter
+    end
+
     it "raises UnknownDatabaseError when database not found" do
       expect { Scenic.database(:nonexistent) }
         .to raise_error(

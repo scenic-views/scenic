@@ -12,7 +12,8 @@ module Scenic
     #     config.databases[:secondary] = Scenic::Adapters::Postgres.new(SecondaryRecord)
     #   end
     #
-    # @return [Hash] hash of database adapters keyed by symbol
+    # @return [ActiveSupport::HashWithIndifferentAccess] database adapters keyed
+    #   by database name, as a symbol or string
     attr_reader :databases
 
     # The Scenic database adapter instance to use when executing SQL.
@@ -28,7 +29,7 @@ module Scenic
     end
 
     def initialize
-      @databases = {}
+      @databases = ActiveSupport::HashWithIndifferentAccess.new
       @databases[:default] = Scenic::Adapters::Postgres.new
     end
 
@@ -44,7 +45,7 @@ module Scenic
       @databases.fetch(name) do
         raise UnknownDatabaseError,
           ":#{name} is not a configured Scenic database. " \
-          "Configured databases: #{@databases.keys.inspect}. " \
+          "Configured databases: #{@databases.keys.map(&:to_sym).inspect}. " \
           "If this raised during application boot, an initializer or rake " \
           "task is calling Scenic.database(:#{name}) before Scenic.configure " \
           "has registered it."
