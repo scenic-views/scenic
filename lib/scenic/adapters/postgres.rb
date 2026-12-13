@@ -39,6 +39,18 @@ module Scenic
       #  Scenic.configure do |config|
       #    config.database = Scenic::Adapters::Postgres.new
       #  end
+      # Binds a quoted relation name for `to_regclass($1)`, which resolves it
+      # the way DDL does.
+      #
+      # @api private
+      def self.relation_bind(quoted_name)
+        ActiveRecord::Relation::QueryAttribute.new(
+          "name",
+          quoted_name,
+          ActiveRecord::Type::String.new
+        )
+      end
+
       def initialize(connectable = ActiveRecord::Base)
         @connectable = connectable
       end
@@ -285,15 +297,10 @@ module Scenic
         with_connection do
           raise_unless_materialized_views_supported
 
-          name_bind = ActiveRecord::Relation::QueryAttribute.new(
-            "name",
-            quote_table_name(name),
-            ActiveRecord::Type::String.new
-          )
           populated = connection.select_value(
             "SELECT relispopulated FROM pg_class WHERE oid = to_regclass($1)",
             "Scenic",
-            [name_bind]
+            [Postgres.relation_bind(quote_table_name(name))]
           )
 
           populated == true

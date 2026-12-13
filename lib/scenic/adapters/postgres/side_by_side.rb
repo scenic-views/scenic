@@ -42,11 +42,7 @@ module Scenic
         # The temporary view is created next to the original, which may be in a
         # schema off the search path.
         def schema_and_relname
-          name_bind = ActiveRecord::Relation::QueryAttribute.new(
-            "name",
-            connection.quote_table_name(name),
-            ActiveRecord::Type::String.new
-          )
+          name_bind = Postgres.relation_bind(connection.quote_table_name(name))
           connection.select_rows(<<~SQL, "Scenic", [name_bind]).first
             SELECT n.nspname, c.relname
             FROM pg_class c
