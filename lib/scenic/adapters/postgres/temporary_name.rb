@@ -13,11 +13,12 @@ module Scenic
 
         # Creates a new temporary name object.
         #
-        # @param name [String] The original name to base the temporary name on.
+        # @param name [String, Symbol] The original name to base the temporary
+        #   name on.
         def initialize(name)
           @name = name
           @salt = SecureRandom.hex(4)
-          @temporary_name = "#{PREFIX}#{Digest::SHA1.hexdigest(name + salt)}"
+          @temporary_name = "#{PREFIX}#{Digest::SHA1.hexdigest("#{name}#{salt}")}"
         end
 
         # @return [String] The temporary name.

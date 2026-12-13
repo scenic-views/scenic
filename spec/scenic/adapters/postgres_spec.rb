@@ -343,6 +343,15 @@ module Scenic
           expect(result).to eq "hello"
         end
 
+        it "updates a materialized view named with a symbol side by side", :silence do
+          adapter = Postgres.new
+          create_materialized_view("hi", "SELECT 'hi' AS greeting")
+
+          adapter.update_materialized_view(:hi, "SELECT 'hello' AS greeting", side_by_side: true)
+
+          expect(adapter.connection.select_value("SELECT greeting FROM hi")).to eq "hello"
+        end
+
         it "raises an exception if the version of PostgreSQL is too old" do
           connection = double("Connection", supports_materialized_views?: false)
           connectable = double("Connectable", connection: connection)
