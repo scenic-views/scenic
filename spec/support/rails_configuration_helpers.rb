@@ -30,4 +30,11 @@ module RailsConfigurationHelpers
   ensure
     ActiveRecord.dump_schemas = original
   end
+
+  def with_singular_table_names
+    ActiveRecord::Base.pluralize_table_names = false
+    yield
+  ensure
+    ActiveRecord::Base.pluralize_table_names = true
+  end
 end
