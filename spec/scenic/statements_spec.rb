@@ -477,7 +477,7 @@ module Scenic
         it "requires a transaction on the database a side-by-side update runs on" do
           secondary_adapter = instance_double(
             "Scenic::Adapters::Postgres",
-            connection: double("connection", transaction_open?: false)
+            transaction_open?: false
           ).as_null_object
           stub_adapters(secondary: secondary_adapter)
 

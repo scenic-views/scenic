@@ -307,6 +307,13 @@ module Scenic
         end
       end
 
+      # Whether the adapter's connection has an open transaction.
+      #
+      # @return [boolean]
+      def transaction_open?
+        with_connection { connection.transaction_open? }
+      end
+
       # A decorated ActiveRecord connection object with some Scenic-specific
       # methods. Not intended for direct use outside of the Postgres adapter.
       #

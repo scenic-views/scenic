@@ -386,6 +386,24 @@ module Scenic
           expect(ActiveRecord::Base.connection_pool.active_connection?)
             .to be_falsey
         end
+
+        it "checks for a transaction without permanently checking out a connection" do
+          adapter = Postgres.new
+
+          open = adapter.transaction_open?
+
+          expect(open).to be false
+          expect(ActiveRecord::Base.connection_pool.active_connection?)
+            .to be_falsey
+        end
+
+        it "sees a transaction open on the connection it leases" do
+          adapter = Postgres.new
+
+          open = ActiveRecord::Base.transaction { adapter.transaction_open? }
+
+          expect(open).to be true
+        end
       end
     end
   end

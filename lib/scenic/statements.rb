@@ -245,6 +245,8 @@ module Scenic
     def transaction_open_for?(database, adapter)
       if database == connection_database
         transaction_open?
+      elsif adapter.respond_to?(:transaction_open?)
+        adapter.transaction_open?
       else
         adapter.respond_to?(:connection) && adapter.connection.transaction_open?
       end
