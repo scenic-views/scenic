@@ -274,11 +274,11 @@ for any Rails multiple-database setup:
 $ rake db:migrate:secondary
 ```
 
-> **Note:** Switching `database.yml` to the nested multi-database form renames
-> the un-suffixed rake tasks. After the switch, plain `rake db:rollback` is no
-> longer available. Use `rake db:rollback:primary` (or whichever database you
-> mean to act on). This is a Rails behavior, not a Scenic one, but it can
-> surprise when adopting `--database` for the first time.
+> **Note:** Once `database.yml` lists more than one database, Rails stops
+> plain `rake db:rollback` with "You're using a multiple database application"
+> and lists the per-database tasks. Use `rake db:rollback:primary` (or whichever
+> database you mean to act on). This is a Rails behavior, not a Scenic one, but
+> it can surprise when adopting `--database` for the first time.
 
 ### Custom paths
 
