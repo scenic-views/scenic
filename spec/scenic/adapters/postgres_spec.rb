@@ -251,7 +251,7 @@ module Scenic
           expect(adapter.populated?("greetings")).to be true
         end
 
-        it "strips out the schema from table_name" do
+        it "reads a schema-qualified name" do
           adapter = Postgres.new
 
           ActiveRecord::Base.connection.execute <<-SQL
@@ -261,6 +261,17 @@ module Scenic
           SQL
 
           expect(adapter.populated?("public.greetings")).to be false
+        end
+
+        it "checks the view in the named schema, not a view of the same name" do
+          adapter = Postgres.new
+          adapter.connection.execute(<<~SQL)
+            CREATE MATERIALIZED VIEW greetings AS SELECT 'hi'::text AS greeting WITH NO DATA;
+            CREATE SCHEMA scenic;
+            CREATE MATERIALIZED VIEW scenic.greetings AS SELECT 'hi'::text AS greeting;
+          SQL
+
+          expect(adapter.populated?("scenic.greetings")).to be true
         end
 
         it "raises an exception if the version of PostgreSQL is too old" do

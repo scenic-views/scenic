@@ -285,16 +285,18 @@ module Scenic
         with_connection do
           raise_unless_materialized_views_supported
 
-          schemaless_name = name.to_s.split(".").last
+          name_bind = ActiveRecord::Relation::QueryAttribute.new(
+            "name",
+            quote_table_name(name),
+            ActiveRecord::Type::String.new
+          )
+          populated = connection.select_value(
+            "SELECT relispopulated FROM pg_class WHERE oid = to_regclass($1)",
+            "Scenic",
+            [name_bind]
+          )
 
-          sql = "SELECT relispopulated FROM pg_class WHERE relname = '#{schemaless_name}'"
-          relations = execute(sql)
-
-          if relations.count.positive?
-            relations.first["relispopulated"].in?(["t", true])
-          else
-            false
-          end
+          populated == true
         end
       end
 
