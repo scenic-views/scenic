@@ -80,6 +80,7 @@ module Scenic
 
     def dump_view_as_named(view, stream)
       stream.puts(view.to_schema)
+      stream.puts
       indexes(view.name, stream)
     end
 

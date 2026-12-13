@@ -106,6 +106,36 @@ describe Scenic::SchemaDumper, :db do
     expect(output).to include view_definition
   end
 
+  it "separates each view from its indexes and from the next view with a blank line" do
+    Search.connection.execute(<<~SQL)
+      CREATE MATERIALIZED VIEW aaa AS SELECT 1 AS n;
+      CREATE INDEX index_aaa_on_n ON aaa (n);
+      CREATE VIEW bbb AS SELECT 2 AS n;
+      CREATE VIEW ccc AS SELECT 3 AS n;
+    SQL
+    stream = StringIO.new
+
+    dump_schema(stream)
+
+    expect(stream.string).to end_with(<<~RUBY)
+        create_view "aaa", materialized: true, sql_definition: <<-SQL
+            SELECT 1 AS n;
+        SQL
+
+        add_index "aaa", ["n"], name: "index_aaa_on_n"
+
+        create_view "bbb", sql_definition: <<-SQL
+            SELECT 2 AS n;
+        SQL
+
+        create_view "ccc", sql_definition: <<-SQL
+            SELECT 3 AS n;
+        SQL
+
+      end
+    RUBY
+  end
+
   context "with views in non public schemas" do
     it "dumps a create_view including namespace for a view in the database" do
       view_definition = "SELECT 'needle'::text AS haystack"
