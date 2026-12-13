@@ -16,9 +16,7 @@ module Scenic
     def views(stream)
       views_in_database = with_search_path_before_dump { views_in_dumped_schemas }
 
-      dumpable_views_in_database = views_in_database.reject do |view|
-        ignored?(view.name)
-      end
+      dumpable_views_in_database = views_in_database.reject { |view| ignored_view?(view) }
 
       if dumpable_views_in_database.any?
         stream.puts
@@ -69,6 +67,16 @@ module Scenic
       with_search_path(@search_path_before_dump, &)
     end
 
+    # Rails checks tables against the ignore list by bare name in each schema.
+    # Qualified names, which 1.x matched, still work.
+    def ignored_view?(view)
+      return true if ignored?(view.name)
+      return false unless dumping_each_schema?
+
+      schema, name = schema_and_name(view.name)
+      with_schema_name(schema) { ignored?(name) }
+    end
+
     def dump_view(view, stream)
       return dump_view_as_named(view, stream) unless dumping_each_schema?
 
@@ -101,10 +109,14 @@ module Scenic
     # Views are named with Rails' own `relation_name`, so they are qualified
     # exactly when tables in the same schema are.
     def within_schema(schema, &)
+      with_schema_name(schema) { with_search_path(schema, &) }
+    end
+
+    def with_schema_name(schema)
       current_schema_name = schema_name
       begin
         self.schema_name = schema
-        with_search_path(schema, &)
+        yield
       ensure
         self.schema_name = current_schema_name
       end

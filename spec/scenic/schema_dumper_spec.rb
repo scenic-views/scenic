@@ -284,6 +284,21 @@ describe Scenic::SchemaDumper, :db do
         .to eq %w[kept]
     end
 
+    it "ignores views in every schema by bare name, as Rails ignores tables" do
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA raw;
+        CREATE VIEW raw.events AS SELECT 1 AS n;
+        CREATE VIEW events AS SELECT 1 AS n;
+        CREATE VIEW kept AS SELECT 1 AS n;
+      SQL
+      stream = StringIO.new
+
+      with_ignored_tables(%w[events]) { with_dump_schemas(:all) { dump_schema(stream) } }
+
+      expect(dumped_view_names(stream.string).map { |name| name.delete_prefix("public.") })
+        .to eq %w[kept]
+    end
+
     it "dumps no views when no dumped schema exists" do
       Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
       stream = StringIO.new
