@@ -19,6 +19,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.metadata = {
+    "changelog_uri" => "https://github.com/scenic-views/scenic/blob/main/NEWS.md",
     "funding-uri" => "https://github.com/scenic-views/scenic"
   }
 
