@@ -1,9 +1,9 @@
 require "spec_helper"
 
 describe Scenic::DatabasePaths do
-  def hash_config(name, extra = {})
+  def hash_config(name, env_name: Rails.env, **extra)
     ActiveRecord::DatabaseConfigurations::HashConfig.new(
-      Rails.env,
+      env_name,
       name,
       {adapter: "postgresql", database: "anything"}.merge(extra)
     )
@@ -43,6 +43,22 @@ describe Scenic::DatabasePaths do
       stub_database_configs(
         hash_config("primary"),
         hash_config("animals", migrations_paths: "db/animals_migrate"),
+        shard
+      )
+
+      expect(described_class.database_for(shard)).to eq :animals
+    end
+
+    it "maps a config against the other configs of its own environment" do
+      shard = hash_config(
+        "animals_shard_one",
+        migrations_paths: "db/animals_migrate",
+        env_name: "development"
+      )
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("primary", env_name: "development"),
+        hash_config("animals", migrations_paths: "db/animals_migrate", env_name: "development"),
         shard
       )
 

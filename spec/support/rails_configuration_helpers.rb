@@ -18,9 +18,11 @@ module RailsConfigurationHelpers
 
   def stub_database_configs(*db_configs)
     allow(ActiveRecord::Base.configurations).to receive(:configs_for).and_call_original
-    allow(ActiveRecord::Base.configurations).to receive(:configs_for)
-      .with(env_name: Rails.env)
-      .and_return(db_configs)
+    {Rails.env => []}.merge(db_configs.group_by(&:env_name)).each do |env_name, configs|
+      allow(ActiveRecord::Base.configurations).to receive(:configs_for)
+        .with(env_name: env_name)
+        .and_return(configs)
+    end
   end
 
   def with_dump_schemas(dump_schemas)

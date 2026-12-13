@@ -48,7 +48,7 @@ module Scenic
     end
 
     def self.runs_primary_migrations?(db_config)
-      primary = primary_config
+      primary = primary_config(db_config.env_name)
       primary.nil? ||
         db_config.name == primary.name ||
         migrations_path_for(db_config) == migrations_path_for(primary)
@@ -56,7 +56,8 @@ module Scenic
 
     def self.migrations_owner(db_config)
       path = migrations_path_for(db_config)
-      configs.find { |config| migrations_path_for(config) == path } || db_config
+      configs(db_config.env_name).find { |config| migrations_path_for(config) == path } ||
+        db_config
     end
 
     def self.migrations_path_for(db_config)
@@ -76,8 +77,9 @@ module Scenic
     end
 
     # Matches Rails' rule: the config named "primary", or else the first one.
-    def self.primary_config
-      configs.find { |config| config.name == "primary" } || configs.first
+    def self.primary_config(env_name = Rails.env)
+      env_configs = configs(env_name)
+      env_configs.find { |config| config.name == "primary" } || env_configs.first
     end
 
     def self.db_config(database)
@@ -86,8 +88,8 @@ module Scenic
       configs.find { |config| config.name == database.to_s }
     end
 
-    def self.configs
-      ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
+    def self.configs(env_name = Rails.env)
+      ActiveRecord::Base.configurations.configs_for(env_name: env_name)
     end
 
     private_class_method :runs_primary_migrations?, :migrations_owner, :migrations_path_for,
