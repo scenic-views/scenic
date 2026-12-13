@@ -12,6 +12,14 @@ class SecondaryDatabaseRecord < ActiveRecord::Base
 end
 
 describe Scenic::SchemaDumper, :db do
+  it "finds the private Rails state it uses to dump views once across schemas" do
+    dumper = Search.connection.create_schema_dumper({})
+
+    expect(dumper.instance_variable_defined?(:@dump_schemas)).to be true
+    expect(dumper.respond_to?(:schema_name, true)).to be true
+    expect(dumper.respond_to?(:relation_name, true)).to be true
+  end
+
   it "dumps views from the dumped connection without consulting Scenic.database" do
     Search.connection.create_view :searches, sql_definition: "SELECT 'needle'::text AS haystack"
     allow(Scenic).to receive(:database).and_raise(Scenic::UnknownDatabaseError)
