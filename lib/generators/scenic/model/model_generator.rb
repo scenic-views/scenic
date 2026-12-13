@@ -32,7 +32,7 @@ module Scenic
       # Rails' model generator makes a `<Name>Record` parent for any database.
       def rails_model_options
         model_options = options.merge(fixture_replacement: false, migration: false)
-        if Scenic::DatabasePaths.default?(database)
+        if Scenic::DatabasePaths.primary?(database)
           model_options.except("database")
         else
           model_options

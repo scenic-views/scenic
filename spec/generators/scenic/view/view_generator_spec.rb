@@ -94,11 +94,11 @@ describe Scenic::Generators::ViewGenerator, :generator do
     end
   end
 
-  context "when --database is :default" do
+  context "when --database is primary" do
     it "does not call ActiveRecord::Base.configurations.configs_for" do
       expect(ActiveRecord::Base.configurations).not_to receive(:configs_for)
 
-      run_generator ["search", "--database=default"]
+      run_generator ["search", "--database=primary"]
     end
   end
 

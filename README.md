@@ -296,7 +296,7 @@ secondary:
 ### But I want to use a different adapter for my secondary database!
 
 If you're using different adapters for different databases, register a Scenic
-adapter for the non-default database in an initializer. Here
+adapter for the other database in an initializer. Here
 `MySqliteAdapter` stands in for an adapter from one of the [adapter
 libraries](#when-will-you-support-mysql-sqlite-or-other-databases):
 
@@ -307,8 +307,12 @@ Scenic.configure do |config|
 end
 ```
 
+Scenic calls Rails' primary database `:primary`, whatever it's named in
+`database.yml`. `config.database = ...` is the same as
+`config.databases[:primary] = ...`.
+
 `SecondaryRecord` is the abstract base class Rails generates for
-`--database=secondary` models. It's like `ApplicationRecord` for the default
+`--database=secondary` models. It's like `ApplicationRecord` for the primary
 database. If your app doesn't already have one, create it:
 
 ```ruby

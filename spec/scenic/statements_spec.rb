@@ -13,7 +13,7 @@ module Scenic
         version = 15
         definition_stub = instance_double("Definition", to_sql: "foo")
         allow(Definition).to receive(:new)
-          .with(:views, version, database: :default)
+          .with(:views, version, database: :primary)
           .and_return(definition_stub)
 
         connection.create_view :views, version: version
@@ -35,7 +35,7 @@ module Scenic
         version = 1
         definition_stub = instance_double("Definition", to_sql: "foo")
         allow(Definition).to receive(:new)
-          .with(:views, version, database: :default)
+          .with(:views, version, database: :primary)
           .and_return(definition_stub)
 
         connection.create_view :views
@@ -99,7 +99,7 @@ module Scenic
       it "updates the view in the database" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         connection.update_view(:name, version: 3)
@@ -120,7 +120,7 @@ module Scenic
       it "updates the materialized view in the database" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         connection.update_view(:name, version: 3, materialized: true)
@@ -132,7 +132,7 @@ module Scenic
       it "updates the materialized view in the database with NO DATA" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         connection.update_view(
@@ -148,7 +148,7 @@ module Scenic
       it "updates the materialized view with side-by-side mode" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         connection.update_view(
@@ -181,7 +181,7 @@ module Scenic
       it "raises an error is no_data and side_by_side are both set" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         expect do
@@ -196,7 +196,7 @@ module Scenic
       it "raises an error if not in a transaction" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         expect do
@@ -213,7 +213,7 @@ module Scenic
       it "replaces the view in the database" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         connection.replace_view(:name, version: 3)
@@ -225,7 +225,7 @@ module Scenic
       it "fails to replace the materialized view in the database" do
         definition = instance_double("Definition", to_sql: "definition")
         allow(Definition).to receive(:new)
-          .with(:name, 3, database: :default)
+          .with(:name, 3, database: :primary)
           .and_return(definition)
 
         expect do
@@ -256,13 +256,13 @@ module Scenic
             .with(:analytics, definition.to_sql)
         end
 
-        it "uses default adapter when database parameter is :default" do
+        it "uses the primary adapter when database parameter is :primary" do
           definition = instance_double("Definition", to_sql: "SELECT 1")
           allow(Definition).to receive(:new)
-            .with(:users, 1, database: :default)
+            .with(:users, 1, database: :primary)
             .and_return(definition)
 
-          connection.create_view(:users, version: 1, database: :default)
+          connection.create_view(:users, version: 1, database: :primary)
 
           expect(Scenic.database).to have_received(:create_view)
         end
@@ -378,9 +378,9 @@ module Scenic
         it "routes view operations to the correct adapter" do
           postgres_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           mysql_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(default: postgres_adapter, secondary: mysql_adapter)
+          stub_adapters(primary: postgres_adapter, secondary: mysql_adapter)
 
-          connection.create_view(:users, version: 1, database: :default)
+          connection.create_view(:users, version: 1, database: :primary)
           connection.create_view(:analytics, version: 1, database: :secondary)
 
           expect(postgres_adapter).to have_received(:create_view).with(:users, "SELECT 1")
@@ -390,9 +390,9 @@ module Scenic
         it "routes materialized view operations to the correct adapter" do
           postgres_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           mysql_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(default: postgres_adapter, warehouse: mysql_adapter)
+          stub_adapters(primary: postgres_adapter, warehouse: mysql_adapter)
 
-          connection.create_view(:reports, version: 1, database: :default, materialized: true)
+          connection.create_view(:reports, version: 1, database: :primary, materialized: true)
           connection.create_view(:aggregates, version: 1, database: :warehouse, materialized: true)
 
           expect(postgres_adapter).to have_received(:create_materialized_view)
@@ -404,7 +404,7 @@ module Scenic
         it "infers the database from the current connection's db_config name" do
           primary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           secondary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(default: primary_adapter, secondary: secondary_adapter)
+          stub_adapters(primary: primary_adapter, secondary: secondary_adapter)
 
           connection(pool: fake_pool("secondary", migrations_paths: "db/secondary_migrate"))
             .create_view(:analytics, version: 1)
@@ -416,7 +416,7 @@ module Scenic
         it "uses the default adapter when the current connection is primary" do
           primary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           secondary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(default: primary_adapter, secondary: secondary_adapter)
+          stub_adapters(primary: primary_adapter, secondary: secondary_adapter)
 
           connection(pool: fake_pool("primary")).create_view(:users, version: 1)
 
@@ -427,23 +427,23 @@ module Scenic
         it "lets explicit database: override the current connection inference" do
           primary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
           secondary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(default: primary_adapter, secondary: secondary_adapter)
+          stub_adapters(primary: primary_adapter, secondary: secondary_adapter)
 
           connection(pool: fake_pool("secondary", migrations_paths: "db/secondary_migrate"))
-            .create_view(:override_view, version: 1, database: :default)
+            .create_view(:override_view, version: 1, database: :primary)
 
           expect(primary_adapter).to have_received(:create_view).with(:override_view, "SELECT 1")
           expect(secondary_adapter).not_to have_received(:create_view)
         end
 
         it "reads views for a shard of the primary from the default database" do
-          stub_adapters(default: instance_double("Scenic::Adapters::Postgres").as_null_object)
+          stub_adapters(primary: instance_double("Scenic::Adapters::Postgres").as_null_object)
           shard = fake_pool("primary_shard_one")
           stub_database_configs(fake_pool("primary").db_config, shard.db_config)
 
           connection(pool: shard).create_view(:users, version: 1)
 
-          expect(Definition).to have_received(:new).with(:users, 1, database: :default)
+          expect(Definition).to have_received(:new).with(:users, 1, database: :primary)
         end
 
         it "reads views for a shard of another database from that database" do
@@ -461,7 +461,7 @@ module Scenic
         end
 
         it "reads views for a primary not named primary from the default database" do
-          stub_adapters(default: instance_double("Scenic::Adapters::Postgres").as_null_object)
+          stub_adapters(primary: instance_double("Scenic::Adapters::Postgres").as_null_object)
           main = fake_pool("main")
           stub_database_configs(
             main.db_config,
@@ -470,7 +470,7 @@ module Scenic
 
           connection(pool: main).create_view(:users, version: 1)
 
-          expect(Definition).to have_received(:new).with(:users, 1, database: :default)
+          expect(Definition).to have_received(:new).with(:users, 1, database: :primary)
         end
 
         it "runs the adapter for the migration's database on the migration's connection" do

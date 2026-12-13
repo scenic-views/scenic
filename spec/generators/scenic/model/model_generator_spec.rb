@@ -49,12 +49,12 @@ module Scenic::Generators
       expect(model_definition).to have_correct_syntax
     end
 
-    it "keeps the default parent class for the default database" do
-      run_generator ["active_user", "--database=default"]
+    it "keeps the default parent class for the primary database" do
+      run_generator ["active_user", "--database=primary"]
       model_definition = file("app/models/active_user.rb")
 
       expect(model_definition).to contain("< ApplicationRecord")
-      expect(file("app/models/default_record.rb")).not_to exist
+      expect(file("app/models/primary_record.rb")).not_to exist
     end
 
     it "routes materialized helpers through the model's own connection" do

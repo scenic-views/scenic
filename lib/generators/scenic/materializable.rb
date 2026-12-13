@@ -61,7 +61,7 @@ module Scenic
       end
 
       def scenic_database_for(name)
-        return Scenic::DatabasePaths::DEFAULT if name == "default"
+        return Scenic::DatabasePaths::PRIMARY if name == "primary"
 
         unless configured_database_names.include?(name.to_sym)
           raise Thor::Error,

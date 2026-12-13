@@ -60,7 +60,7 @@ module Scenic
         )
     end
 
-    it "database= sets the default adapter" do
+    it "database= sets the primary adapter" do
       adapter = double("Custom Adapter")
 
       Scenic.configure do |config|
@@ -68,7 +68,7 @@ module Scenic
       end
 
       expect(Scenic.database).to eq adapter
-      expect(Scenic.database(:default)).to eq adapter
+      expect(Scenic.database(:primary)).to eq adapter
     end
 
     describe "adapter routing with different adapter types" do
@@ -77,11 +77,11 @@ module Scenic
         secondary_adapter = instance_double("Scenic::Adapters::Postgres")
 
         Scenic.configure do |config|
-          config.databases[:default] = primary_adapter
+          config.databases[:primary] = primary_adapter
           config.databases[:secondary] = secondary_adapter
         end
 
-        expect(Scenic.database(:default)).to eq primary_adapter
+        expect(Scenic.database(:primary)).to eq primary_adapter
         expect(Scenic.database(:secondary)).to eq secondary_adapter
       end
 

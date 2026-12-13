@@ -51,7 +51,7 @@ module Scenic
       end
 
       it "returns path in views for default database" do
-        definition = Definition.new("analytics", 1, database: :default)
+        definition = Definition.new("analytics", 1, database: :primary)
 
         expect(definition.path).to eq "db/views/analytics_v01.sql"
       end

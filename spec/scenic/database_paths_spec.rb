@@ -10,25 +10,25 @@ describe Scenic::DatabasePaths do
   end
 
   describe ".database_for" do
-    it "maps the config named primary to :default" do
+    it "maps the config named primary to :primary" do
       primary = hash_config("primary")
       stub_database_configs(primary, hash_config("secondary", migrations_paths: "db/secondary_migrate"))
 
-      expect(described_class.database_for(primary)).to eq :default
+      expect(described_class.database_for(primary)).to eq :primary
     end
 
-    it "maps the first config to :default when none is named primary" do
+    it "maps the first config to :primary when none is named primary" do
       main = hash_config("main")
       stub_database_configs(main, hash_config("analytics", migrations_paths: "db/analytics_migrate"))
 
-      expect(described_class.database_for(main)).to eq :default
+      expect(described_class.database_for(main)).to eq :primary
     end
 
-    it "maps a shard that runs the primary's migrations to :default" do
+    it "maps a shard that runs the primary's migrations to :primary" do
       shard = hash_config("primary_shard_one")
       stub_database_configs(hash_config("primary"), shard)
 
-      expect(described_class.database_for(shard)).to eq :default
+      expect(described_class.database_for(shard)).to eq :primary
     end
 
     it "maps a database with its own migrations to its name" do
@@ -65,18 +65,18 @@ describe Scenic::DatabasePaths do
       expect(described_class.database_for(shard)).to eq :animals
     end
 
-    it "maps nil to :default" do
-      expect(described_class.database_for(nil)).to eq :default
+    it "maps nil to :primary" do
+      expect(described_class.database_for(nil)).to eq :primary
     end
   end
 
   describe ".database_named" do
-    it "maps default and the primary's name to :default" do
+    it "maps primary and the primary config's name to :primary" do
       stub_database_configs(hash_config("main"))
 
-      expect(described_class.database_named("default")).to eq :default
-      expect(described_class.database_named(:main)).to eq :default
-      expect(described_class.database_named(nil)).to eq :default
+      expect(described_class.database_named("primary")).to eq :primary
+      expect(described_class.database_named(:main)).to eq :primary
+      expect(described_class.database_named(nil)).to eq :primary
     end
 
     it "maps a database with its own migrations to its name" do
@@ -106,8 +106,8 @@ describe Scenic::DatabasePaths do
   end
 
   describe ".views_path" do
-    it "returns db/views for the default database" do
-      expect(described_class.views_path(:default)).to eq Rails.root.join("db/views")
+    it "returns db/views for the primary database" do
+      expect(described_class.views_path(:primary)).to eq Rails.root.join("db/views")
     end
 
     it "returns db/views for nil" do
@@ -140,10 +140,10 @@ describe Scenic::DatabasePaths do
   end
 
   describe ".migrations_path" do
-    it "returns db/migrate for the default database" do
+    it "returns db/migrate for the primary database" do
       stub_database_configs(hash_config("primary"))
 
-      expect(described_class.migrations_path(:default)).to eq "db/migrate"
+      expect(described_class.migrations_path(:primary)).to eq "db/migrate"
     end
 
     it "returns db/migrate for nil" do

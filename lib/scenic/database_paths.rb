@@ -4,25 +4,25 @@ module Scenic
   #
   # @api private
   module DatabasePaths
-    DEFAULT = :default
+    PRIMARY = :primary
 
     # Configs that run the same migrations (such as shards) are one Scenic
-    # database, named for the first of them. The primary's is `:default`.
+    # database, named for the first of them. The primary is always `:primary`.
     def self.database_for(db_config)
-      return DEFAULT if db_config.nil? || runs_primary_migrations?(db_config)
+      return PRIMARY if db_config.nil? || runs_primary_migrations?(db_config)
 
       migrations_owner(db_config).name.to_sym
     end
 
     def self.database_named(name)
-      return DEFAULT if default?(name)
+      return PRIMARY if primary?(name)
 
       config = db_config(name)
       config ? database_for(config) : name.to_sym
     end
 
     def self.views_path(database)
-      if default?(database)
+      if primary?(database)
         Rails.root.join("db/views")
       else
         Rails.root.join(configured_views_path(database) || "db/#{database}_views")
@@ -31,7 +31,7 @@ module Scenic
 
     # Matches the path Rails' own generators use for `--database`.
     def self.migrations_path(database)
-      return default_migrations_path if default?(database)
+      return default_migrations_path if primary?(database)
 
       configured_migrations_path(database) || default_migrations_path
     end
@@ -43,8 +43,8 @@ module Scenic
       !config.nil? && config != primary_config && runs_primary_migrations?(config)
     end
 
-    def self.default?(database)
-      database.nil? || database.to_sym == DEFAULT
+    def self.primary?(database)
+      database.nil? || database.to_sym == PRIMARY
     end
 
     def self.runs_primary_migrations?(db_config)
@@ -83,7 +83,7 @@ module Scenic
     end
 
     def self.db_config(database)
-      return primary_config if default?(database)
+      return primary_config if primary?(database)
 
       configs.find { |config| config.name == database.to_s }
     end

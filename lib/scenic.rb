@@ -27,18 +27,18 @@ module Scenic
 
   # Returns the Scenic adapter registered for the given database name.
   #
-  # The `:default` adapter is always registered and defaults to an instance of
+  # The `:primary` adapter is always registered and defaults to an instance of
   # {Adapters::Postgres}. Other names are registered via {Scenic.configure}:
   #
   #     Scenic.configure do |config|
   #       config.databases[:secondary] = Scenic::Adapters::Postgres.new(SecondaryRecord)
   #     end
   #
-  # @param name [Symbol] the database name (defaults to :default)
-  # @raise [Scenic::UnknownDatabaseError] when `name` is not the default and is
+  # @param name [Symbol] the database name (defaults to :primary)
+  # @raise [Scenic::UnknownDatabaseError] when `name` is not the primary and is
   #   unregistered.
   # @return [Scenic::Adapters::Postgres] the database adapter
-  def self.database(name = :default)
+  def self.database(name = :primary)
     configuration.database_adapter(name)
   end
 

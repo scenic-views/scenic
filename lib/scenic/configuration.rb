@@ -21,27 +21,27 @@ module Scenic
     # Defaults to an instance of {Adapters::Postgres}
     # @return Scenic adapter
     def database
-      @databases[:default]
+      @databases[:primary]
     end
 
     def database=(adapter)
-      @databases[:default] = adapter
+      @databases[:primary] = adapter
     end
 
     def initialize
       @databases = ActiveSupport::HashWithIndifferentAccess.new
-      @databases[:default] = Scenic::Adapters::Postgres.new
+      @databases[:primary] = Scenic::Adapters::Postgres.new
     end
 
     # Returns the database adapter for the specified database name.
     #
     # Raises {Scenic::UnknownDatabaseError} when the requested name
-    # has not been registered with {Scenic.configure}. The :default
+    # has not been registered with {Scenic.configure}. The :primary
     # adapter is always available.
     #
-    # @param name [Symbol] the database name (defaults to :default)
+    # @param name [Symbol] the database name (defaults to :primary)
     # @return [Scenic::Adapters::Postgres] the database adapter
-    def database_adapter(name = :default)
+    def database_adapter(name = :primary)
       @databases.fetch(name) do
         raise UnknownDatabaseError,
           ":#{name} is not a configured Scenic database. " \

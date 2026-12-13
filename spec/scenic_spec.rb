@@ -15,7 +15,7 @@ describe Scenic do
 
     it "binds the adapter configured for the connectable's database to its connection" do
       custom_adapter_class = Class.new(Scenic::Adapters::Postgres)
-      configure_scenic(default: custom_adapter_class.new)
+      configure_scenic(primary: custom_adapter_class.new)
       model_connection = double("connection")
 
       adapter = Scenic.adapter_for(connectable_for("primary", connection: model_connection))
@@ -26,7 +26,7 @@ describe Scenic do
 
     it "leaves the configured adapter bound to its own connectable" do
       configured_adapter = Scenic::Adapters::Postgres.new
-      configure_scenic(default: configured_adapter)
+      configure_scenic(primary: configured_adapter)
 
       Scenic.adapter_for(connectable_for("primary", connection: double("connection")))
 
@@ -35,7 +35,7 @@ describe Scenic do
 
     it "uses a configured adapter that can't be rebound as it is" do
       third_party_adapter = double("ThirdPartyAdapter")
-      configure_scenic(default: third_party_adapter)
+      configure_scenic(primary: third_party_adapter)
 
       adapter = Scenic.adapter_for(connectable_for("primary", connection: double("connection")))
 
