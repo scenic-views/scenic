@@ -44,8 +44,8 @@ module Scenic
 
         def retarget(index, to:)
           new_definition = index.definition.sub(
-            /ON (.*)\.#{index.object_name}/,
-            'ON \1.' + to + " "
+            / ON (?:ONLY )?.+? USING /,
+            " ON #{connection.quote_table_name(to)} USING "
           )
 
           Scenic::Index.new(

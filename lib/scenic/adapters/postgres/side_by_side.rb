@@ -14,17 +14,20 @@ module Scenic
         end
 
         def update
-          adapter.create_materialized_view(temporary_name, definition)
+          schema, relname = schema_and_relname
+          temporary_view = "#{connection.quote_column_name(schema)}.#{connection.quote_column_name(temporary_name)}"
+
+          adapter.create_materialized_view(temporary_view, definition)
           say "temporary materialized view '#{temporary_name}' has been created"
 
           IndexMigration
             .new(connection: adapter.connection, speaker: speaker)
-            .migrate(from: name, to: temporary_name)
+            .migrate(from: name, to: temporary_view)
 
           adapter.drop_materialized_view(name)
           say "materialized view '#{name}' has been dropped"
 
-          rename_materialized_view(temporary_name, name)
+          rename_materialized_view(temporary_view, relname)
           say "temporary materialized view '#{temporary_name}' has been renamed to '#{name}'"
         end
 
@@ -36,8 +39,27 @@ module Scenic
           adapter.connection
         end
 
+        # The temporary view is created next to the original, which may be in a
+        # schema off the search path.
+        def schema_and_relname
+          name_bind = ActiveRecord::Relation::QueryAttribute.new(
+            "name",
+            connection.quote_table_name(name),
+            ActiveRecord::Type::String.new
+          )
+          connection.select_rows(<<~SQL, "Scenic", [name_bind]).first
+            SELECT n.nspname, c.relname
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.oid = to_regclass($1)
+          SQL
+        end
+
         def rename_materialized_view(from, to)
-          connection.execute("ALTER MATERIALIZED VIEW #{from} RENAME TO #{to}")
+          connection.execute(
+            "ALTER MATERIALIZED VIEW #{connection.quote_table_name(from)} " \
+            "RENAME TO #{connection.quote_column_name(to)}"
+          )
         end
 
         def say(message)

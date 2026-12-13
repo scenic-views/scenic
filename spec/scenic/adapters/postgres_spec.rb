@@ -310,6 +310,28 @@ module Scenic
           expect(index).to have_attributes(columns: ["greeting"], unique: true)
         end
 
+        it "updates a materialized view in another schema side by side", :silence do
+          adapter = Postgres.new
+          adapter.connection.execute(<<~SQL)
+            CREATE SCHEMA scenic;
+            CREATE MATERIALIZED VIEW scenic.greetings AS SELECT 'hi'::text AS greeting;
+            CREATE UNIQUE INDEX index_greetings_on_greeting ON scenic.greetings (greeting);
+          SQL
+
+          adapter.update_materialized_view(
+            "scenic.greetings",
+            "SELECT 'hello'::text AS greeting",
+            side_by_side: true
+          )
+
+          expect(adapter.connection.select_value("SELECT greeting FROM scenic.greetings"))
+            .to eq "hello"
+          expect(adapter.connection.indexes("scenic.greetings").map(&:name))
+            .to eq %w[index_greetings_on_greeting]
+          expect(adapter.connection.select_values("SELECT relname FROM pg_class WHERE relname LIKE '_scenic%'"))
+            .to be_empty
+        end
+
         it "updates the definition of a materialized view side by side", :silence do
           adapter = Postgres.new
           create_materialized_view("hi", "SELECT 'hi' AS greeting")

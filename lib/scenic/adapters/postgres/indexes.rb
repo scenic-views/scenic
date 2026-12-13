@@ -14,7 +14,7 @@ module Scenic
         # @param name [String] The name of the object we want indexes from.
         # @return [Array<Scenic::Index>]
         def on(name)
-          indexes_on(name).map(&method(:index_from_database))
+          indexes_on(name).map { |result| index_from_database(name.to_s, result) }
         end
 
         private
@@ -27,7 +27,6 @@ module Scenic
         def indexes_on(name)
           connection.select_all(<<-SQL, "Scenic", [relation_bind(name)])
             SELECT
-              t.relname as object_name,
               i.relname as index_name,
               pg_get_indexdef(d.indexrelid) AS definition
             FROM pg_class t
@@ -48,9 +47,11 @@ module Scenic
           )
         end
 
-        def index_from_database(result)
+        # The object keeps the name as given, schema included, so the index can
+        # be renamed and retargeted in that schema.
+        def index_from_database(name, result)
           Scenic::Index.new(
-            object_name: result["object_name"],
+            object_name: name,
             index_name: result["index_name"],
             definition: result["definition"]
           )
