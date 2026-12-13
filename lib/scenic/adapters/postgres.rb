@@ -21,11 +21,23 @@ module Scenic
     # These methods are used internally by Scenic and are not intended for direct
     # use. Methods that alter database schema are intended to be called via
     # {Statements}, while {#refresh_materialized_view} is called via
-    # {Scenic.database}.
+    # {Scenic.adapter_for} from generated models.
     #
     # The methods are documented here for insight into specifics of how Scenic
     # integrates with Postgres and the responsibilities of {Adapters}.
     class Postgres
+      # Binds a quoted relation name for `to_regclass($1)`, which resolves it
+      # the way DDL does.
+      #
+      # @api private
+      def self.relation_bind(quoted_name)
+        ActiveRecord::Relation::QueryAttribute.new(
+          "name",
+          quoted_name,
+          ActiveRecord::Type::String.new
+        )
+      end
+
       # Creates an instance of the Scenic Postgres adapter.
       #
       # This is the default adapter for Scenic. Configuring it via
@@ -39,18 +51,6 @@ module Scenic
       #  Scenic.configure do |config|
       #    config.database = Scenic::Adapters::Postgres.new
       #  end
-      # Binds a quoted relation name for `to_regclass($1)`, which resolves it
-      # the way DDL does.
-      #
-      # @api private
-      def self.relation_bind(quoted_name)
-        ActiveRecord::Relation::QueryAttribute.new(
-          "name",
-          quoted_name,
-          ActiveRecord::Type::String.new
-        )
-      end
-
       def initialize(connectable = ActiveRecord::Base)
         @connectable = connectable
       end
@@ -328,8 +328,8 @@ module Scenic
       protected attr_writer :connectable
       delegate :execute, :quote_table_name, to: :connection
 
-      # Leases a connection for the duration of the block on Rails 7.2+ rather
-      # than checking one out for the rest of the thread.
+      # Model classes lease a connection for the block, not for the rest of the
+      # thread. A `ConnectionProxy` wraps a connection its caller already holds.
       def with_connection(&block)
         if connectable.respond_to?(:lease_connection)
           connectable.with_connection(prevent_permanent_checkout: true, &block)
