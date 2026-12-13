@@ -16,21 +16,23 @@ describe Scenic do
     it "binds the adapter configured for the connectable's database to its connection" do
       custom_adapter_class = Class.new(Scenic::Adapters::Postgres)
       configure_scenic(primary: custom_adapter_class.new)
-      model_connection = double("connection")
+      model_connection = double("connection", transaction_open?: true)
 
       adapter = Scenic.adapter_for(connectable_for("primary", connection: model_connection))
 
       expect(adapter).to be_a custom_adapter_class
-      expect(adapter.connection.__getobj__).to be model_connection
+      expect(adapter.transaction_open?).to be true
     end
 
     it "leaves the configured adapter bound to its own connectable" do
       configured_adapter = Scenic::Adapters::Postgres.new
       configure_scenic(primary: configured_adapter)
 
-      Scenic.adapter_for(connectable_for("primary", connection: double("connection")))
+      Scenic.adapter_for(
+        connectable_for("primary", connection: double("connection", transaction_open?: true))
+      )
 
-      expect(configured_adapter.connection.__getobj__).to be ActiveRecord::Base.connection
+      expect(configured_adapter.transaction_open?).to be false
     end
 
     it "uses a configured adapter that can't be rebound as it is" do
@@ -44,12 +46,12 @@ describe Scenic do
 
     it "builds a Postgres adapter for a database with no configured adapter" do
       configure_scenic({})
-      model_connection = double("connection")
+      model_connection = double("connection", transaction_open?: true)
 
       adapter = Scenic.adapter_for(connectable_for("secondary", connection: model_connection))
 
       expect(adapter).to be_a Scenic::Adapters::Postgres
-      expect(adapter.connection.__getobj__).to be model_connection
+      expect(adapter.transaction_open?).to be true
     end
   end
 end

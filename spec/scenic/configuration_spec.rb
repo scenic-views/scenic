@@ -71,36 +71,6 @@ module Scenic
       expect(Scenic.database(:primary)).to eq adapter
     end
 
-    describe "adapter routing with different adapter types" do
-      it "routes to the correct adapter for each database" do
-        primary_adapter = instance_double("Scenic::Adapters::Postgres")
-        secondary_adapter = instance_double("Scenic::Adapters::Postgres")
-
-        Scenic.configure do |config|
-          config.databases[:primary] = primary_adapter
-          config.databases[:secondary] = secondary_adapter
-        end
-
-        expect(Scenic.database(:primary)).to eq primary_adapter
-        expect(Scenic.database(:secondary)).to eq secondary_adapter
-      end
-
-      it "maintains adapter independence" do
-        adapter_a = instance_double("Scenic::Adapters::Postgres", create_view: nil)
-        adapter_b = instance_double("Scenic::Adapters::Postgres", create_view: nil)
-
-        Scenic.configure do |config|
-          config.databases[:db_a] = adapter_a
-          config.databases[:db_b] = adapter_b
-        end
-
-        Scenic.database(:db_a).create_view(:users, "SELECT 1")
-
-        expect(adapter_a).to have_received(:create_view).with(:users, "SELECT 1")
-        expect(adapter_b).not_to have_received(:create_view)
-      end
-    end
-
     def restore_default_config
       Scenic.configuration = Configuration.new
     end

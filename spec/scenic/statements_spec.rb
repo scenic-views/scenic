@@ -376,28 +376,28 @@ module Scenic
         end
 
         it "routes view operations to the correct adapter" do
-          postgres_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          mysql_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(primary: postgres_adapter, secondary: mysql_adapter)
+          primary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
+          other_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
+          stub_adapters(primary: primary_adapter, secondary: other_adapter)
 
           connection.create_view(:users, version: 1, database: :primary)
           connection.create_view(:analytics, version: 1, database: :secondary)
 
-          expect(postgres_adapter).to have_received(:create_view).with(:users, "SELECT 1")
-          expect(mysql_adapter).to have_received(:create_view).with(:analytics, "SELECT 1")
+          expect(primary_adapter).to have_received(:create_view).with(:users, "SELECT 1")
+          expect(other_adapter).to have_received(:create_view).with(:analytics, "SELECT 1")
         end
 
         it "routes materialized view operations to the correct adapter" do
-          postgres_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          mysql_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
-          stub_adapters(primary: postgres_adapter, warehouse: mysql_adapter)
+          primary_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
+          other_adapter = instance_double("Scenic::Adapters::Postgres").as_null_object
+          stub_adapters(primary: primary_adapter, warehouse: other_adapter)
 
           connection.create_view(:reports, version: 1, database: :primary, materialized: true)
           connection.create_view(:aggregates, version: 1, database: :warehouse, materialized: true)
 
-          expect(postgres_adapter).to have_received(:create_materialized_view)
+          expect(primary_adapter).to have_received(:create_materialized_view)
             .with(:reports, "SELECT 1", no_data: false)
-          expect(mysql_adapter).to have_received(:create_materialized_view)
+          expect(other_adapter).to have_received(:create_materialized_view)
             .with(:aggregates, "SELECT 1", no_data: false)
         end
 

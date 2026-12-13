@@ -34,9 +34,10 @@ module RailsConfigurationHelpers
   end
 
   def with_singular_table_names
+    original = ActiveRecord::Base.pluralize_table_names
     ActiveRecord::Base.pluralize_table_names = false
     yield
   ensure
-    ActiveRecord::Base.pluralize_table_names = true
+    ActiveRecord::Base.pluralize_table_names = original
   end
 end
