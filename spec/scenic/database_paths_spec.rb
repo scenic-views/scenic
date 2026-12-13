@@ -38,6 +38,17 @@ describe Scenic::DatabasePaths do
       expect(described_class.database_for(secondary)).to eq :secondary
     end
 
+    it "maps a shard of another database to that database" do
+      shard = hash_config("animals_shard_one", migrations_paths: "db/animals_migrate")
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("animals", migrations_paths: "db/animals_migrate"),
+        shard
+      )
+
+      expect(described_class.database_for(shard)).to eq :animals
+    end
+
     it "maps nil to :default" do
       expect(described_class.database_for(nil)).to eq :default
     end
@@ -59,6 +70,16 @@ describe Scenic::DatabasePaths do
       )
 
       expect(described_class.database_named("secondary")).to eq :secondary
+    end
+
+    it "maps a shard's name to the database whose migrations it runs" do
+      stub_database_configs(
+        hash_config("primary"),
+        hash_config("animals", migrations_paths: "db/animals_migrate"),
+        hash_config("animals_shard_one", migrations_paths: "db/animals_migrate")
+      )
+
+      expect(described_class.database_named("animals_shard_one")).to eq :animals
     end
 
     it "passes through names that are not configured" do

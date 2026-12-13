@@ -6,12 +6,12 @@ module Scenic
   module DatabasePaths
     DEFAULT = :default
 
-    # Rails' primary config, and configs that run the primary's migrations
-    # (such as shards), are Scenic's `:default` database.
+    # Configs that run the same migrations (such as shards) are one Scenic
+    # database, named for the first of them. The primary's is `:default`.
     def self.database_for(db_config)
       return DEFAULT if db_config.nil? || runs_primary_migrations?(db_config)
 
-      db_config.name.to_sym
+      migrations_owner(db_config).name.to_sym
     end
 
     def self.database_named(name)
@@ -54,6 +54,11 @@ module Scenic
         migrations_path_for(db_config) == migrations_path_for(primary)
     end
 
+    def self.migrations_owner(db_config)
+      path = migrations_path_for(db_config)
+      configs.find { |config| migrations_path_for(config) == path } || db_config
+    end
+
     def self.migrations_path_for(db_config)
       Array(db_config.migrations_paths).first || "db/migrate"
     end
@@ -85,7 +90,8 @@ module Scenic
       ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
     end
 
-    private_class_method :runs_primary_migrations?, :migrations_path_for, :default_migrations_path,
+    private_class_method :runs_primary_migrations?, :migrations_owner, :migrations_path_for,
+      :default_migrations_path,
       :configured_views_path, :configured_migrations_path, :primary_config,
       :db_config, :configs
   end

@@ -446,6 +446,20 @@ module Scenic
           expect(Definition).to have_received(:new).with(:users, 1, database: :default)
         end
 
+        it "reads views for a shard of another database from that database" do
+          stub_adapters(animals: instance_double("Scenic::Adapters::Postgres").as_null_object)
+          shard = fake_pool("animals_shard_one", migrations_paths: "db/animals_migrate")
+          stub_database_configs(
+            fake_pool("primary").db_config,
+            fake_pool("animals", migrations_paths: "db/animals_migrate").db_config,
+            shard.db_config
+          )
+
+          connection(pool: shard).create_view(:zoos, version: 1)
+
+          expect(Definition).to have_received(:new).with(:zoos, 1, database: :animals)
+        end
+
         it "reads views for a primary not named primary from the default database" do
           stub_adapters(default: instance_double("Scenic::Adapters::Postgres").as_null_object)
           main = fake_pool("main")
