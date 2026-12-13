@@ -150,6 +150,14 @@ describe Scenic::Generators::ViewGenerator, :generator do
       expect(file("db/custom_views")).to exist
     end
 
+    it "accepts --db like Rails' own generators" do
+      stub_secondary_config(hash_config(migrations_paths: "db/secondary_migrate"))
+
+      run_generator ["search", "--db=secondary"]
+
+      expect(file("db/secondary_views/searches_v01.sql")).to exist
+    end
+
     it "creates db/<database>_views when views_paths is not configured" do
       stub_secondary_config(hash_config(migrations_paths: "db/secondary_migrate"))
 

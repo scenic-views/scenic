@@ -29,6 +29,7 @@ module Scenic
           default: false
         class_option :database,
           type: :string,
+          aliases: %i[--db],
           required: false,
           desc: "The database to use",
           default: nil
