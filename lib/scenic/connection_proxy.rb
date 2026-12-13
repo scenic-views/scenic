@@ -3,7 +3,7 @@ module Scenic
   # connectable an adapter is bound to.
   #
   # @api private
-  ConnectionProxy = Struct.new(:connection) do
+  ConnectionProxy = Data.define(:connection) do
     def connection_db_config
       connection.pool.db_config
     end
