@@ -4,26 +4,26 @@ module Scenic
   # @api private
   module SchemaDumper
     def dump(stream)
-      @search_path_before_dump = @connection.schema_search_path if dumping_each_schema?
+      @search_path_before_dump = @connection.schema_search_path if scenic_dumping_each_schema?
       super
     end
 
     def tables(stream)
       super
-      views(stream) unless more_schemas_to_dump?
+      views(stream) unless scenic_more_schemas_to_dump?
     end
 
     def views(stream)
-      views_in_database = with_search_path_before_dump { views_in_dumped_schemas }
+      views_in_database = scenic_with_search_path_before_dump { scenic_views_in_dumped_schemas }
 
-      dumpable_views_in_database = views_in_database.reject { |view| ignored_view?(view) }
+      dumpable_views_in_database = views_in_database.reject { |view| scenic_ignored_view?(view) }
 
       if dumpable_views_in_database.any?
         stream.puts
       end
 
       dumpable_views_in_database.each do |view|
-        dump_view(view, stream)
+        scenic_dump_view(view, stream)
       end
     end
 
@@ -31,19 +31,19 @@ module Scenic
 
     # Rails 8.1+ calls `tables` once per schema. Views can depend on views in
     # any schema, so they are dumped once, after the last schema's tables.
-    def dumping_each_schema?
+    def scenic_dumping_each_schema?
       defined?(@dump_schemas) && respond_to?(:schema_name, true)
     end
 
-    def more_schemas_to_dump?
-      dumping_each_schema? && schema_name != @dump_schemas.last
+    def scenic_more_schemas_to_dump?
+      scenic_dumping_each_schema? && schema_name != @dump_schemas.last
     end
 
-    def views_in_dumped_schemas
+    def scenic_views_in_dumped_schemas
       adapter = scenic_adapter
       return [] if adapter.nil?
 
-      if dumping_each_schema?
+      if scenic_dumping_each_schema?
         adapter.views(schemas: @dump_schemas)
       else
         adapter.views
@@ -61,39 +61,39 @@ module Scenic
 
     # `pg_get_viewdef` only qualifies names that are off the search path, so
     # definitions are rendered against the path `db:schema:load` will use.
-    def with_search_path_before_dump(&)
-      return yield unless dumping_each_schema?
+    def scenic_with_search_path_before_dump(&)
+      return yield unless scenic_dumping_each_schema?
 
-      with_search_path(@search_path_before_dump, &)
+      scenic_with_search_path(@search_path_before_dump, &)
     end
 
     # Rails checks tables against the ignore list by bare name in each schema.
     # Qualified names, which 1.x matched, still work.
-    def ignored_view?(view)
+    def scenic_ignored_view?(view)
       return true if ignored?(view.name)
-      return false unless dumping_each_schema?
+      return false unless scenic_dumping_each_schema?
 
-      schema, name = schema_and_name(view.name)
-      with_schema_name(schema) { ignored?(name) }
+      schema, name = scenic_schema_and_name(view.name)
+      scenic_with_schema_name(schema) { ignored?(name) }
     end
 
-    def dump_view(view, stream)
-      return dump_view_as_named(view, stream) unless dumping_each_schema?
+    def scenic_dump_view(view, stream)
+      return scenic_dump_view_as_named(view, stream) unless scenic_dumping_each_schema?
 
-      schema, name = schema_and_name(view.name)
-      within_schema(schema) do
-        dump_view_as_named(view_named(view, relation_name(name)), stream)
+      schema, name = scenic_schema_and_name(view.name)
+      scenic_within_schema(schema) do
+        scenic_dump_view_as_named(scenic_view_named(view, relation_name(name)), stream)
       end
     end
 
-    def dump_view_as_named(view, stream)
+    def scenic_dump_view_as_named(view, stream)
       stream.puts(view.to_schema)
       stream.puts
       indexes(view.name, stream)
     end
 
     # The Postgres adapter qualifies view names outside `public`.
-    def schema_and_name(view_name)
+    def scenic_schema_and_name(view_name)
       @dump_schemas.each do |schema|
         prefix = "#{Scenic::Adapters::Postgres::Views.identifier(schema)}."
         return [schema, view_name.delete_prefix(prefix)] if view_name.start_with?(prefix)
@@ -102,17 +102,17 @@ module Scenic
       ["public", view_name]
     end
 
-    def view_named(view, name)
+    def scenic_view_named(view, name)
       Scenic::View.new(name: name, definition: view.definition, materialized: view.materialized)
     end
 
     # Views are named with Rails' own `relation_name`, so they are qualified
     # exactly when tables in the same schema are.
-    def within_schema(schema, &)
-      with_schema_name(schema) { with_search_path(schema, &) }
+    def scenic_within_schema(schema, &)
+      scenic_with_schema_name(schema) { scenic_with_search_path(schema, &) }
     end
 
-    def with_schema_name(schema)
+    def scenic_with_schema_name(schema)
       current_schema_name = schema_name
       begin
         self.schema_name = schema
@@ -122,7 +122,7 @@ module Scenic
       end
     end
 
-    def with_search_path(search_path)
+    def scenic_with_search_path(search_path)
       current_search_path = @connection.schema_search_path
       begin
         @connection.schema_search_path = search_path
