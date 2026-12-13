@@ -18,10 +18,10 @@ module Scenic::Generators
 
     it "names the view after the singular table when pluralize_table_names is off" do
       with_singular_table_names do
-        run_generator ["search"]
+        run_generator ["recent_order"]
       end
 
-      expect(ViewGenerator).to have_received(:new).with(["search"], anything, anything)
+      expect(ViewGenerator).to have_received(:new).with(["recent_order"], anything, anything)
     end
 
     it "creates a migration to create the view" do
