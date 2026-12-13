@@ -285,6 +285,20 @@ module Scenic
           expect(result).to eq "hello"
         end
 
+        it "keeps the indexes of a materialized view in another schema", :silence do
+          adapter = Postgres.new
+          adapter.connection.execute(<<~SQL)
+            CREATE SCHEMA scenic;
+            CREATE MATERIALIZED VIEW scenic.greetings AS SELECT 'hi'::text AS greeting;
+            CREATE UNIQUE INDEX index_greetings_on_greeting ON scenic.greetings (greeting);
+          SQL
+
+          adapter.update_materialized_view("scenic.greetings", "SELECT 'hello'::text AS greeting")
+
+          index = adapter.connection.indexes("scenic.greetings").first
+          expect(index).to have_attributes(columns: ["greeting"], unique: true)
+        end
+
         it "updates the definition of a materialized view side by side", :silence do
           adapter = Postgres.new
           create_materialized_view("hi", "SELECT 'hi' AS greeting")

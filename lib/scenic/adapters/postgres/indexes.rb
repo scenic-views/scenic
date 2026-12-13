@@ -22,8 +22,10 @@ module Scenic
         attr_reader :connection
         delegate :quote_table_name, to: :connection
 
+        # `to_regclass` resolves the name as the DDL that follows will, against
+        # the search path, so views in other schemas keep their indexes.
         def indexes_on(name)
-          connection.execute(<<-SQL)
+          connection.select_all(<<-SQL, "Scenic", [relation_bind(name)])
             SELECT
               t.relname as object_name,
               i.relname as index_name,
@@ -31,13 +33,19 @@ module Scenic
             FROM pg_class t
             INNER JOIN pg_index d ON t.oid = d.indrelid
             INNER JOIN pg_class i ON d.indexrelid = i.oid
-            LEFT JOIN pg_namespace n ON n.oid = i.relnamespace
             WHERE i.relkind = 'i'
               AND d.indisprimary = 'f'
-              AND t.relname = '#{name}'
-              AND n.nspname = ANY (current_schemas(false))
+              AND t.oid = to_regclass($1)
             ORDER BY i.relname
           SQL
+        end
+
+        def relation_bind(name)
+          ActiveRecord::Relation::QueryAttribute.new(
+            "name",
+            quote_table_name(name),
+            ActiveRecord::Type::String.new
+          )
         end
 
         def index_from_database(result)
