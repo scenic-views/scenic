@@ -113,12 +113,50 @@ describe Scenic::SchemaDumper, :db do
       Search.connection.create_view :"scenic.searches", sql_definition: view_definition
       stream = StringIO.new
 
-      with_search_path("scenic, public") { dump_schema(stream) }
+      with_search_path("public, scenic") { dump_schema(stream) }
 
       output = stream.string
       expect(output).to include 'create_view "scenic.searches",'
 
       Search.connection.drop_view :"scenic.searches"
+    end
+
+    it "dumps views without their schema when dumping one schema, as Rails does tables" do
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA tenant;
+        CREATE MATERIALIZED VIEW tenant.active_users AS SELECT 'a'::text AS email;
+        CREATE INDEX index_active_users_on_email ON tenant.active_users (email);
+      SQL
+      stream = StringIO.new
+
+      with_search_path("tenant") { dump_schema(stream) }
+
+      expect(dumped_view_names(stream.string)).to eq %w[active_users]
+      expect(stream.string).to include 'add_index "active_users", ["email"]'
+      Search.connection.execute("DROP SCHEMA tenant CASCADE")
+      with_search_path("tenant") do
+        silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
+      end
+      expect(Search.connection.index_exists?("tenant.active_users", :email)).to be true
+    end
+
+    it "qualifies views in several dumped schemas the way Rails qualifies tables" do
+      Search.connection.execute(<<~SQL)
+        CREATE SCHEMA scenic;
+        CREATE TABLE public.widgets (id integer);
+        CREATE TABLE scenic.gadgets (id integer);
+        CREATE VIEW public.searches AS SELECT 1 AS n;
+        CREATE VIEW scenic.reports AS SELECT 1 AS n;
+      SQL
+      stream = StringIO.new
+
+      with_search_path("scenic, public") { dump_schema(stream) }
+
+      tables = stream.string.scan(/create_table "(.*?)"/).flatten
+      expect(dumped_view_names(stream.string)).to contain_exactly(
+        tables.find { |table| table.end_with?("widgets") }.sub("widgets", "searches"),
+        tables.find { |table| table.end_with?("gadgets") }.sub("gadgets", "reports")
+      )
     end
 
     it "sorts dependency order when views exist in a non-public schema" do
@@ -146,11 +184,11 @@ describe Scenic::SchemaDumper, :db do
       SQL
       stream = StringIO.new
 
-      with_search_path("analytics, raw, public") { dump_schema(stream) }
+      with_search_path("public, analytics, raw") { dump_schema(stream) }
 
       expect(dumped_view_names(stream.string)).to eq %w[raw.events analytics.report]
       Search.connection.execute("DROP SCHEMA analytics CASCADE; DROP SCHEMA raw CASCADE")
-      with_search_path("analytics, raw, public") do
+      with_search_path("public, analytics, raw") do
         silence_stream($stdout) { eval(stream.string) } # standard:disable Security/Eval
       end
       expect(Search.connection.select_value("SELECT n FROM analytics.report")).to eq 1
@@ -212,7 +250,8 @@ describe Scenic::SchemaDumper, :db do
 
       with_ignored_tables([/^raw\./]) { with_dump_schemas(:all) { dump_schema(stream) } }
 
-      expect(dumped_view_names(stream.string)).to eq %w[kept]
+      expect(dumped_view_names(stream.string).map { |name| name.delete_prefix("public.") })
+        .to eq %w[kept]
     end
 
     it "dumps no views when no dumped schema exists" do
@@ -282,7 +321,7 @@ describe Scenic::SchemaDumper, :db do
         sql_definition: view_definition
       stream = StringIO.new
 
-      with_search_path("scenic, public") { dump_schema(stream) }
+      with_search_path("public, scenic") { dump_schema(stream) }
 
       output = stream.string
       expect(output).to include 'create_view "scenic.\"search in a haystack\"",'

@@ -16,19 +16,16 @@ module Scenic
     def views(stream)
       views_in_database = with_search_path_before_dump { views_in_dumped_schemas }
 
-      as_public_schema do
-        dumpable_views_in_database = views_in_database.reject do |view|
-          ignored?(view.name)
-        end
+      dumpable_views_in_database = views_in_database.reject do |view|
+        ignored?(view.name)
+      end
 
-        if dumpable_views_in_database.any?
-          stream.puts
-        end
+      if dumpable_views_in_database.any?
+        stream.puts
+      end
 
-        dumpable_views_in_database.each do |view|
-          stream.puts(view.to_schema)
-          indexes(view.name, stream)
-        end
+      dumpable_views_in_database.each do |view|
+        dump_view(view, stream)
       end
     end
 
@@ -72,15 +69,41 @@ module Scenic
       with_search_path(@search_path_before_dump, &)
     end
 
-    # Scenic leaves `public` off view names, so indexes and `ignored?` see the
-    # same search path and `schema_name` that Rails' loop has for `public`.
-    def as_public_schema(&)
-      return yield unless dumping_each_schema?
+    def dump_view(view, stream)
+      return dump_view_as_named(view, stream) unless dumping_each_schema?
 
+      schema, name = schema_and_name(view.name)
+      within_schema(schema) do
+        dump_view_as_named(view_named(view, relation_name(name)), stream)
+      end
+    end
+
+    def dump_view_as_named(view, stream)
+      stream.puts(view.to_schema)
+      indexes(view.name, stream)
+    end
+
+    # The Postgres adapter qualifies view names outside `public`.
+    def schema_and_name(view_name)
+      @dump_schemas.each do |schema|
+        prefix = "#{Scenic::Adapters::Postgres::Views.identifier(schema)}."
+        return [schema, view_name.delete_prefix(prefix)] if view_name.start_with?(prefix)
+      end
+
+      ["public", view_name]
+    end
+
+    def view_named(view, name)
+      Scenic::View.new(name: name, definition: view.definition, materialized: view.materialized)
+    end
+
+    # Views are named with Rails' own `relation_name`, so they are qualified
+    # exactly when tables in the same schema are.
+    def within_schema(schema, &)
       current_schema_name = schema_name
       begin
-        self.schema_name = "public"
-        with_search_path("public", &)
+        self.schema_name = schema
+        with_search_path(schema, &)
       ensure
         self.schema_name = current_schema_name
       end

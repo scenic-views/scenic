@@ -4,6 +4,13 @@ module Scenic
       # Fetches defined views from the postgres connection.
       # @api private
       class Views
+        # Quotes a schema or view name only when Postgres needs it to.
+        def self.identifier(name)
+          return name if /\A[a-zA-Z_][a-zA-Z0-9_]*\z/.match?(name)
+
+          PG::Connection.quote_ident(name)
+        end
+
         def initialize(connection, schemas: nil)
           @connection = connection
           @schemas = schemas
@@ -120,9 +127,7 @@ module Scenic
         end
 
         def pg_identifier(name)
-          return name if /^[a-zA-Z_][a-zA-Z0-9_]*$/.match?(name)
-
-          PG::Connection.quote_ident(name)
+          self.class.identifier(name)
         end
       end
     end
