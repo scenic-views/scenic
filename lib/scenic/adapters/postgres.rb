@@ -238,7 +238,8 @@ module Scenic
 
       # Refreshes a materialized view from its SQL schema.
       #
-      # This is typically called from application code via {Scenic.database}.
+      # This is typically called from a model via {Scenic.adapter_for}, or from
+      # other application code via {Scenic.database}.
       #
       # @param name The name of the materialized view to refresh.
       # @param concurrently [Boolean] Whether the refreshs hould happen
@@ -257,6 +258,8 @@ module Scenic
       #   concurrent refresh on version of Postgres that does not support
       #   concurrent materialized view refreshes.
       #
+      # @example Refresh from a model
+      #   Scenic.adapter_for(self).refresh_materialized_view(table_name)
       # @example Non-concurrent refresh
       #   Scenic.database.refresh_materialized_view(:search_results)
       # @example Concurrent refresh
