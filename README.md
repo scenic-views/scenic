@@ -183,7 +183,18 @@ the refresh is complete. You can avoid locking the view by passing
 `concurrently: true` but this requires both PostgreSQL 9.4 and your view to have
 at least one unique index that covers all rows. You can add or update indexes for
 materialized views using table migration methods (e.g. `add_index table_name`)
-and these will be automatically re-applied when views are updated.
+and Scenic will try to reapply them when the view is updated.
+
+Scenic uses the indexes that exist at the time of the update.
+If an index cannot be created on the new definition, Scenic logs that it
+was dropped and continues the migration.
+
+Rolling back to a previous view definition only reapplies the indexes
+present at rollback time. If the forward migration dropped an index, add it
+explicitly after restoring the old definition. For a migration that
+intentionally changes which columns are available, use `up` and `down` to
+restore the necessary indexes in each direction. Check for a qualifying
+unique index before resuming concurrent refreshes.
 
 The `cascade` option is to refresh materialized views that depend on other
 materialized views. For example, say you have materialized view A, which selects
