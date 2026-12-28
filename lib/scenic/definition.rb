@@ -13,6 +13,8 @@ module Scenic
           raise "Define view query in #{path} before migrating."
         end
       end
+    rescue Errno::ENOENT => error
+      raise error, "Create #{path} with the view query before migrating."
     end
 
     def full_path

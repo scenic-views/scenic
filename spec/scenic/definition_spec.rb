@@ -12,6 +12,17 @@ module Scenic
         expect(definition.to_sql).to eq sql_definition
       end
 
+      it "says which definition to create when the file is missing" do
+        definition = Definition.new("searches", 2, database: :secondary)
+
+        expect do
+          definition.to_sql
+        end.to raise_error(
+          Errno::ENOENT,
+          "Create db/secondary_views/searches_v02.sql with the view query before migrating."
+        )
+      end
+
       it "raises an error if the file is empty" do
         allow(File).to receive(:read).and_return("")
 
